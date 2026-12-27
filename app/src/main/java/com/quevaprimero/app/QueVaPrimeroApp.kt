@@ -1,0 +1,37 @@
+package com.quevaprimero.app
+
+import android.app.Application
+import com.quevaprimero.app.data.backup.ExportBackupManager
+import com.quevaprimero.app.data.db.AppDatabase
+import com.quevaprimero.app.data.prefs.UserPreferencesRepository
+import com.quevaprimero.app.data.repository.QueVaPrimeroRepository
+import com.quevaprimero.app.notifications.ReminderWorker
+import com.quevaprimero.app.tts.BibleTtsController
+
+class QueVaPrimeroApp : Application() {
+    lateinit var database: AppDatabase
+        private set
+    lateinit var prefsRepository: UserPreferencesRepository
+        private set
+    lateinit var repository: QueVaPrimeroRepository
+        private set
+    lateinit var backupManager: ExportBackupManager
+        private set
+    lateinit var ttsController: BibleTtsController
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        database = AppDatabase.getInstance(this)
+        prefsRepository = UserPreferencesRepository(this)
+        repository = QueVaPrimeroRepository(this, database, prefsRepository)
+        backupManager = ExportBackupManager(this, database, prefsRepository)
+        ttsController = BibleTtsController(this)
+        ReminderWorker.ensureNotificationChannel(this)
+    }
+
+    override fun onTerminate() {
+        super.onTerminate()
+        ttsController.shutdown()
+    }
+}

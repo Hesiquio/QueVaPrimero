@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Automatically back up user's Room database (highlights, notes, progress, medals, reflections) -->
+    <include domain="database" path="quevaprimero.db" />
+    <!-- Automatically back up user preferences (Kindle/ADHD settings, reminder time, last position) -->
+    <include domain="file" path="datastore/user_prefs.preferences_pb" />
+</full-backup-content>

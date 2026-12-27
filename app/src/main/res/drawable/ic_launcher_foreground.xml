@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Radiant subtle cross above an open book: "Dios antes que todo" -->
+    <path
+        android:fillColor="#F4D35E"
+        android:pathData="M51.5,24h5v24h-5z" />
+    <path
+        android:fillColor="#F4D35E"
+        android:pathData="M43,32.5h22v5h-22z" />
+    <!-- Open book left page -->
+    <path
+        android:fillColor="#FAF6EE"
+        android:pathData="M27,54 C35,51 45,52 52.5,57 L52.5,79 C45,74.5 35,73.5 27,76 Z" />
+    <!-- Open book right page -->
+    <path
+        android:fillColor="#F1E8D6"
+        android:pathData="M81,54 C73,51 63,52 55.5,57 L55.5,79 C63,74.5 73,73.5 81,76 Z" />
+    <!-- Gold bookmark ribbon -->
+    <path
+        android:fillColor="#E9B44C"
+        android:pathData="M52.5,57 h3 v27 l-1.5,-2.5 l-1.5,2.5 z" />
+</vector>
