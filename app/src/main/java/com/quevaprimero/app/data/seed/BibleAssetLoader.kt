@@ -40,16 +40,25 @@ data class BibleAssetVerse(
 )
 
 object BibleAssetLoader {
+    private const val PREFS_NAME = "qvp_seed_prefs"
+    private const val KEY_VBL_TEXT_REVISION = "vbl_text_revision"
+    private const val CURRENT_VBL_TEXT_REVISION = 2
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * Safely seeds all 66 books (31,086 VBL verses) into Room + FTS4.
-     * On upgrades from v1.0.0 (which had 8 books / 4,903 verses), uses IGNORE conflict strategy
-     * so all user highlights, notes, reflections, progress, and medals stay 100% untouched.
+     * Safely seeds or refreshes all 66 books (31,086 VBL verses) into Room + FTS4.
+     * Revision 2 updates verse texts cleanly from official eBible USFM (fixing missing spaces
+     * around stripped footnotes) without touching user highlights, notes, reflections,
+     * reading progress, studies, or medals.
      */
     suspend fun ensureSeeded(context: Context, db: AppDatabase) = withContext(Dispatchers.IO) {
         val dao = db.verseDao()
-        if (dao.count() >= 30000) return@withContext
+        val seedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedRevision = seedPrefs.getInt(KEY_VBL_TEXT_REVISION, 1)
+        val existingCount = dao.count()
+        if (existingCount >= 30000 && savedRevision >= CURRENT_VBL_TEXT_REVISION) {
+            return@withContext
+        }
 
         val rawJson = context.assets.open("vbl_bible.json").bufferedReader().use { it.readText() }
         val payload = json.decodeFromString<BibleAssetPayload>(rawJson)
@@ -74,8 +83,10 @@ object BibleAssetLoader {
 
         db.withTransaction {
             entities.chunked(2500).forEach { batch ->
-                dao.insertAllIgnore(batch)
+                // REPLACE refreshes verse text + FTS4 index while keeping all user tables untouched
+                dao.insertAll(batch)
             }
         }
+        seedPrefs.edit().putInt(KEY_VBL_TEXT_REVISION, CURRENT_VBL_TEXT_REVISION).apply()
     }
 }
