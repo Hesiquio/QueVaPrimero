@@ -25,6 +25,12 @@ Descarga el archivo `.apk` desde la sección **[Releases](https://github.com/Hes
 ./gradlew test assembleRelease
 ```
 
+## Apoyar este proyecto y Opiniones ☕
+**QueVaPrimero** es 100% gratuita, sin anuncios ni cuentas. Si ha sido de bendición para tu vida y te nace invitar un café para seguir mejorándola:
+- **Mercado Pago:** https://link.mercadopago.com.mx/cafedehesiquio
+- **PayPal:** https://www.paypal.com/paypalme/hesiquiozarate
+- **Opiniones, sugerencias o contacto:** hesiquiozarate@gmail.com
+
 ## Créditos y Licencia del Texto Bíblico
 - **Texto bíblico:** *Versión Biblia Libre (VBL / Spanish Free Bible Version)*, Copyright © 2018–2020 Free Bible Ministry, Inc. Traducción: Dr. Jonathan Gallagher y Shelly Barrios de Ávila. Fuente: [eBible.org](https://ebible.org/details.php?id=spavbl). Licenciada bajo **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**.
 - **Tipografías incluidas:** Lexend, Atkinson Hyperlegible y Literata (SIL Open Font License).

@@ -463,6 +463,7 @@ private fun QueVaPrimeroRoot(
                     activeTranslationLabel = activeTranslationShort,
                     onBack = { navController.popBackStack() },
                     onOpenStudyPacks = { navController.navigate(Routes.PACKS) },
+                    onToast = viewModel::showToast,
                     onToggleKindle = viewModel::setKindleMode,
                     onSelectTheme = viewModel::setReaderTheme,
                     onSelectFont = viewModel::setFontOption,

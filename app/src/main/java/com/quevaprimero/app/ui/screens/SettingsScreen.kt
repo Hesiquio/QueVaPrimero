@@ -1,6 +1,11 @@
 package com.quevaprimero.app.ui.screens
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,7 +28,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
@@ -52,12 +61,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quevaprimero.app.BuildConfig
 import com.quevaprimero.app.data.prefs.ReaderFontOption
 import com.quevaprimero.app.data.prefs.ReaderThemeMode
 import com.quevaprimero.app.data.prefs.UserPreferences
+
+private const val MERCADO_PAGO_URL = "https://link.mercadopago.com.mx/cafedehesiquio"
+private const val PAYPAL_URL = "https://www.paypal.com/paypalme/hesiquiozarate"
+private const val CONTACT_EMAIL = "hesiquiozarate@gmail.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +82,7 @@ fun SettingsScreen(
     activeTranslationLabel: String,
     onBack: () -> Unit,
     onOpenStudyPacks: () -> Unit,
+    onToast: (String) -> Unit,
     onToggleKindle: (Boolean) -> Unit,
     onSelectTheme: (ReaderThemeMode) -> Unit,
     onSelectFont: (ReaderFontOption) -> Unit,
@@ -80,6 +96,7 @@ fun SettingsScreen(
     onExportJsonBackup: () -> Unit,
     onImportJsonBackup: () -> Unit
 ) {
+    val context = LocalContext.current
     var showTimePicker by remember { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -289,6 +306,131 @@ fun SettingsScreen(
                             Icon(Icons.Default.AccessTime, contentDescription = null)
                             Text("  Cambiar hora (${String.format("%02d:%02d", prefs.reminderHour, prefs.reminderMinute)})")
                         }
+                    }
+                }
+            }
+
+            // Support the project & Feedback contact card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(
+                                Icons.Default.LocalCafe,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                "Apoya este proyecto con un café ☕",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                        Text(
+                            "QueVaPrimero es 100% gratuita, sin anuncios ni suscripciones. Si esta app ha sido de bendición para acercarte a Dios y te nace apoyar para seguir manteniéndola y mejorándola, puedes invitarme un café aquí:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            "“Cada uno dé según lo que haya decidido en su corazón, no de mala gana ni por obligación, porque Dios ama al que da con alegría.” (2 Corintios 9:7)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontStyle = FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MERCADO_PAGO_URL)))
+                                    }.onFailure {
+                                        onToast("No se pudo abrir el enlace de Mercado Pago")
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Favorite, contentDescription = null)
+                                Text(" Mercado Pago", style = MaterialTheme.typography.labelSmall)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PAYPAL_URL)))
+                                    }.onFailure {
+                                        onToast("No se pudo abrir el enlace de PayPal")
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.LocalCafe, contentDescription = null)
+                                Text(" PayPal", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Text(
+                            "¿Tienes ideas, sugerencias o encontraste algún detalle?",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                        data = Uri.parse("mailto:$CONTACT_EMAIL")
+                                        putExtra(Intent.EXTRA_SUBJECT, "Opinión sobre QueVaPrimero v${BuildConfig.VERSION_NAME}")
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent.createChooser(mailIntent, "Enviar opinión por correo"))
+                                    }.onFailure {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("Correo", CONTACT_EMAIL))
+                                        onToast("Correo copiado: $CONTACT_EMAIL")
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Email, contentDescription = null)
+                                Text("  Escribir opinión", style = MaterialTheme.typography.labelMedium)
+                            }
+                            IconButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Correo", CONTACT_EMAIL))
+                                    onToast("Correo copiado: $CONTACT_EMAIL ✓")
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.ContentCopy,
+                                    contentDescription = "Copiar correo",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                        Text(
+                            "Contacto: $CONTACT_EMAIL · ¡Gracias y que Dios te bendiga!",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                        )
                     }
                 }
             }
