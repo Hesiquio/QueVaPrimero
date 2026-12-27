@@ -140,8 +140,20 @@ fun PulpitModeScreen(
                 },
                 title = {
                     Column {
-                        Text("Modo Púlpito", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Pantalla siempre encendida", style = MaterialTheme.typography.labelSmall, color = textSecondary)
+                        Text(
+                            "Modo Púlpito",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "Pantalla siempre encendida",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = textSecondary,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
                     }
                 },
                 actions = {

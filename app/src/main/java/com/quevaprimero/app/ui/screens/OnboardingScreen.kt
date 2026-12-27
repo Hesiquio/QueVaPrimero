@@ -63,7 +63,7 @@ fun OnboardingScreen(
 ) {
     var step by remember { mutableIntStateOf(0) }
     var microBlocks by remember { mutableStateOf(true) }
-    var adhdFocus by remember { mutableStateOf(true) }
+    var adhdFocus by remember { mutableStateOf(false) }
     var kindleDefault by remember { mutableStateOf(false) }
     var calmPause by remember { mutableStateOf(true) }
     var weeklyGoal by remember { mutableIntStateOf(4) }

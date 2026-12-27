@@ -57,7 +57,13 @@ fun CelebrationScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text(if (isFinished) "¡Plan Completado!" else "Tu Recorrido") },
+                title = {
+                    Text(
+                        if (isFinished) "¡Plan Completado!" else "Tu Recorrido",
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")

@@ -69,7 +69,7 @@ fun ReaderThemeMode.toPalette(): ReaderPalette = when (this) {
         textSecondary = Color(0xFF5A655F),
         verseNumber = Color(0xFF2D6A4F),
         accent = Color(0xFF1B4332),
-        dimmedAlpha = 0.35f,
+        dimmedAlpha = 0.50f,
         isDark = false
     )
     ReaderThemeMode.SEPIA -> ReaderPalette(
@@ -79,7 +79,7 @@ fun ReaderThemeMode.toPalette(): ReaderPalette = when (this) {
         textSecondary = Color(0xFF6B5B47),
         verseNumber = Color(0xFF8B5E34),
         accent = Color(0xFF6F4E2E),
-        dimmedAlpha = 0.35f,
+        dimmedAlpha = 0.50f,
         isDark = false
     )
     ReaderThemeMode.AMOLED_KINDLE -> ReaderPalette(
@@ -89,7 +89,7 @@ fun ReaderThemeMode.toPalette(): ReaderPalette = when (this) {
         textSecondary = Color(0xFF8C8C8C),
         verseNumber = Color(0xFFC9A227),
         accent = Color(0xFFE0B84D),
-        dimmedAlpha = 0.28f,
+        dimmedAlpha = 0.45f,
         isDark = true
     )
     ReaderThemeMode.EINK_KINDLE -> ReaderPalette(
@@ -99,7 +99,7 @@ fun ReaderThemeMode.toPalette(): ReaderPalette = when (this) {
         textSecondary = Color(0xFF555555),
         verseNumber = Color(0xFF3A3A3A),
         accent = Color(0xFF222222),
-        dimmedAlpha = 0.32f,
+        dimmedAlpha = 0.48f,
         isDark = false
     )
 }

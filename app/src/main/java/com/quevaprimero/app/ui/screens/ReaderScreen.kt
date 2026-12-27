@@ -80,6 +80,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -88,16 +89,19 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -254,6 +258,44 @@ fun ReaderScreen(
 
     val listState = rememberLazyListState()
 
+    // Capture host Activity nav bar height before any ModalBottomSheet dialog opens
+    val density = LocalDensity.current
+    val hostNavBottomDp = with(density) {
+        maxOf(
+            WindowInsets.navigationBarsIgnoringVisibility.getBottom(this),
+            WindowInsets.safeDrawing.getBottom(this)
+        ).toDp()
+    }
+
+    // Auto-advance focused verse smoothly as the user scrolls when Regla de enfoque is enabled
+    LaunchedEffect(listState, state.visibleVerses, prefs.adhdFocusMode, prefs.tapToPaginate) {
+        if (!prefs.adhdFocusMode || prefs.tapToPaginate || state.visibleVerses.isEmpty()) return@LaunchedEffect
+        val keyToVerse = state.visibleVerses.associate { it.verseKey to it.verse }
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val targetOffset = (layout.viewportStartOffset + (layout.viewportEndOffset - layout.viewportStartOffset) * 0.25f).toInt()
+            val visibleVerses = layout.visibleItemsInfo.filter { it.key in keyToVerse }
+            visibleVerses.minByOrNull { item ->
+                val center = item.offset + item.size / 2
+                kotlin.math.abs(center - targetOffset)
+            }?.key?.let { keyToVerse[it] }
+        }.collect { autoVerse ->
+            if (autoVerse != null && listState.isScrollInProgress && selectedVerse == null && !ttsState.isPlaying) {
+                focusedVerseNumber = autoVerse
+            }
+        }
+    }
+
+    // Sync focused verse to the first verse of the new page when turning pages in Modo Libro
+    LaunchedEffect(currentPageIndex, pages, prefs.tapToPaginate) {
+        if (prefs.tapToPaginate && currentPageIndex in pages.indices) {
+            val pageVerses = pages[currentPageIndex]
+            if (focusedVerseNumber == null || pageVerses.none { it.verse == focusedVerseNumber }) {
+                focusedVerseNumber = pageVerses.firstOrNull()?.verse
+            }
+        }
+    }
+
     // Auto-scroll to requested targetVerse in continuous scroll mode
     LaunchedEffect(state.visibleVerses, state.targetVerse) {
         val tv = state.targetVerse ?: return@LaunchedEffect
@@ -288,12 +330,16 @@ fun ReaderScreen(
                             Text(
                                 text = "${book.name} ${state.chapter}",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = currentUnit?.let { "⏱️ ${it.estimatedMinutes} min · $activeTranslationLabel" } ?: activeTranslationLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -324,7 +370,10 @@ fun ReaderScreen(
                 FloatingActionButton(
                     onClick = { showQuickThoughtDialog = true },
                     containerColor = palette.accent,
-                    contentColor = if (palette.isDark) Color.Black else Color.White
+                    contentColor = if (palette.isDark) Color.Black else Color.White,
+                    modifier = Modifier.padding(
+                        bottom = if (prefs.tapToPaginate && pages.isNotEmpty()) 56.dp else 0.dp
+                    )
                 ) {
                     Icon(Icons.Default.Bolt, contentDescription = "Capturar pensamiento rápido")
                 }
@@ -549,13 +598,45 @@ fun ReaderScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (safePage == 0) {
-                                Text(
-                                    text = guide.title,
-                                    fontFamily = fontFamily,
-                                    fontSize = (prefs.fontSizeSp + 2f).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.accent
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = guide.title,
+                                        fontFamily = fontFamily,
+                                        fontSize = (prefs.fontSizeSp + 2f).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.accent,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (prefs.adhdFocusMode) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = palette.surface,
+                                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f)),
+                                            modifier = Modifier.clickable { onToggleAdhdFocus(false) }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Visibility,
+                                                    contentDescription = "Desactivar regla de enfoque",
+                                                    tint = palette.accent,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    " Enfoque",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = palette.accent
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             pageVerses.forEach { verse ->
                                 VerseItemRow(
@@ -706,20 +787,32 @@ fun ReaderScreen(
                                     text = guide.title,
                                     fontWeight = FontWeight.Bold,
                                     color = palette.accent,
-                                    style = MaterialTheme.typography.titleSmall
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                if (prefs.adhdFocusMode) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (prefs.adhdFocusMode) palette.accent.copy(alpha = 0.14f) else Color.Transparent,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (prefs.adhdFocusMode) palette.accent else palette.textSecondary.copy(alpha = 0.3f)
+                                    ),
+                                    modifier = Modifier.clickable { onToggleAdhdFocus(!prefs.adhdFocusMode) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Icon(
                                             Icons.Default.Visibility,
-                                            contentDescription = null,
-                                            tint = palette.accent,
-                                            modifier = Modifier.size(14.dp)
+                                            contentDescription = "Alternar regla de enfoque",
+                                            tint = if (prefs.adhdFocusMode) palette.accent else palette.textSecondary,
+                                            modifier = Modifier.size(13.dp)
                                         )
                                         Text(
-                                            " Enfoque",
+                                            text = if (prefs.adhdFocusMode) " Enfoque ON" else " Enfoque",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = palette.accent
+                                            color = if (prefs.adhdFocusMode) palette.accent else palette.textSecondary
                                         )
                                     }
                                 }
@@ -779,17 +872,19 @@ fun ReaderScreen(
         }
     }
 
-    // Appearance, Modo Kindle & ADHD Focus Bottom Sheet
+    // Appearance, Modo Libro & Focus Bottom Sheet
     if (showAppearanceSheet) {
+        val appearanceSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showAppearanceSheet = false },
+            sheetState = appearanceSheetState,
             contentWindowInsets = { WindowInsets(0) }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                     .imePadding()
+                    .padding(bottom = maxOf(hostNavBottomDp, 24.dp))
             ) {
                 Column(
                     modifier = Modifier

@@ -52,7 +52,7 @@ data class UserPreferences(
     val disableAnimations: Boolean = false,
     val readerBrightness: Float = -1f, // -1f = follow system brightness
     val immersiveReader: Boolean = false,
-    val adhdFocusMode: Boolean = true,
+    val adhdFocusMode: Boolean = false,
     val fontOption: ReaderFontOption = ReaderFontOption.LEXEND,
     val fontSizeSp: Float = 19f,
     val lineHeightMultiplier: Float = 1.65f,
@@ -110,7 +110,7 @@ class UserPreferencesRepository(private val context: Context) {
             disableAnimations = prefs[Keys.DISABLE_ANIMATIONS] ?: false,
             readerBrightness = prefs[Keys.READER_BRIGHTNESS] ?: -1f,
             immersiveReader = prefs[Keys.IMMERSIVE_READER] ?: false,
-            adhdFocusMode = prefs[Keys.ADHD_FOCUS_MODE] ?: true,
+            adhdFocusMode = prefs[Keys.ADHD_FOCUS_MODE] ?: false,
             fontOption = ReaderFontOption.fromKey(prefs[Keys.FONT_OPTION]),
             fontSizeSp = prefs[Keys.FONT_SIZE_SP] ?: 19f,
             lineHeightMultiplier = prefs[Keys.LINE_HEIGHT] ?: 1.65f,

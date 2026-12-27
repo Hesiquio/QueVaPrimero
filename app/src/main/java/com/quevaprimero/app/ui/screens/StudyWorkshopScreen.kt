@@ -54,6 +54,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,8 +65,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.quevaprimero.app.data.db.StudyEntity
 import com.quevaprimero.app.data.study.SavedOriginalWord
@@ -100,8 +103,20 @@ fun StudyWorkshopListScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Taller de Estudio y Prédica", fontWeight = FontWeight.Bold)
-                        Text("Exégesis · Hermenéutica · Homilética", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "Taller de Estudio y Prédica",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "Exégesis · Hermenéutica · Homilética",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 },
                 navigationIcon = {
@@ -337,7 +352,15 @@ fun StudyEditorScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text(title.ifBlank { "Nuevo Estudio" }, maxLines = 1) },
+                title = {
+                    Text(
+                        title.ifBlank { "Nuevo Estudio" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = {
                         onSave(buildCurrentEntity())
@@ -767,15 +790,25 @@ private fun StudyShareSheet(
     onShareMarkdown: () -> Unit,
     onShareJson: () -> Unit
 ) {
+    val density = LocalDensity.current
+    val hostNavBottomDp = with(density) {
+        maxOf(
+            WindowInsets.navigationBarsIgnoringVisibility.getBottom(this),
+            WindowInsets.safeDrawing.getBottom(this)
+        ).toDp()
+    }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         contentWindowInsets = { WindowInsets(0) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .imePadding()
+                .padding(bottom = maxOf(hostNavBottomDp, 24.dp))
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {

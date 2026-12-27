@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +37,7 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,6 +75,17 @@ fun VerseExegesisSheet(
     val scope = rememberCoroutineScope()
     val isOldTestament = remember(verse.bookId) { verse.bookId in FullBibleCatalog.oldTestamentIds }
 
+    // Capture the host Activity's real bottom nav-bar height before entering the ModalBottomSheet Dialog window,
+    // because some Android OEMs report 0dp nav insets inside Material 3 bottom-sheet dialogs with 3-button nav bars.
+    val density = LocalDensity.current
+    val hostNavBottomDp = with(density) {
+        maxOf(
+            WindowInsets.navigationBarsIgnoringVisibility.getBottom(this),
+            WindowInsets.safeDrawing.getBottom(this)
+        ).toDp()
+    }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     var loading by remember(verse.verseKey) { mutableStateOf(true) }
     var data by remember(verse.verseKey) { mutableStateOf<VerseExegesisData?>(null) }
     var selectedWord by remember { mutableStateOf<InterlinearWord?>(null) }
@@ -88,13 +101,14 @@ fun VerseExegesisSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         contentWindowInsets = { WindowInsets(0) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .imePadding()
+                .padding(bottom = maxOf(hostNavBottomDp, 24.dp))
         ) {
             Column(
                 modifier = Modifier
