@@ -1,6 +1,8 @@
 package com.quevaprimero.app.ui.screens
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
@@ -17,11 +19,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,6 +44,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Pause
@@ -127,6 +133,7 @@ fun ReaderScreen(
     onNextUnit: () -> Unit,
     onPrevUnit: () -> Unit,
     onMarkCompleted: () -> Unit,
+    onCopyToast: (String) -> Unit,
     onToggleHighlight: (VerseEntity, HighlightColor?) -> Unit,
     onSaveNote: (VerseEntity, String) -> Unit,
     onAddQuickThought: (String, Int?) -> Unit,
@@ -193,8 +200,8 @@ fun ReaderScreen(
     var selectedVerse by remember(state.bookId, state.chapter, state.unitIndex) {
         mutableStateOf<VerseEntity?>(null)
     }
-    var focusedVerseNumber by remember(state.bookId, state.chapter, state.unitIndex) {
-        mutableStateOf<Int?>(state.visibleVerses.firstOrNull()?.verse)
+    var focusedVerseNumber by remember(state.bookId, state.chapter, state.unitIndex, state.targetVerse) {
+        mutableStateOf<Int?>(state.targetVerse ?: state.visibleVerses.firstOrNull()?.verse)
     }
     var showAppearanceSheet by remember { mutableStateOf(false) }
     var showNoteDialogFor by remember { mutableStateOf<VerseEntity?>(null) }
@@ -227,15 +234,31 @@ fun ReaderScreen(
         if (state.visibleVerses.isEmpty()) emptyList()
         else state.visibleVerses.chunked(versesPerPage)
     }
-    // Last page index == pages.size shows the active-learning reflection & quiz card
-    var currentPageIndex by remember(state.bookId, state.chapter, state.unitIndex, pages.size) {
-        mutableIntStateOf(0)
+    val initialPageForTarget = remember(pages, state.targetVerse) {
+        val tv = state.targetVerse ?: return@remember 0
+        pages.indexOfFirst { page -> page.any { it.verse == tv } }.coerceAtLeast(0)
+    }
+    var currentPageIndex by remember(state.bookId, state.chapter, state.unitIndex, pages.size, initialPageForTarget) {
+        mutableIntStateOf(initialPageForTarget)
     }
 
     val listState = rememberLazyListState()
 
+    // Auto-scroll to requested targetVerse in continuous scroll mode
+    LaunchedEffect(state.visibleVerses, state.targetVerse) {
+        val tv = state.targetVerse ?: return@LaunchedEffect
+        val idx = state.visibleVerses.indexOfFirst { it.verse == tv }
+        if (idx >= 0) {
+            focusedVerseNumber = tv
+            // Account for optional header items above verses
+            val headerOffset = if (state.unitsInChapter.size > 1) 2 else 1
+            listState.scrollToItem((idx + headerOffset).coerceAtLeast(0))
+        }
+    }
+
     Scaffold(
         containerColor = palette.background,
+        contentWindowInsets = if (prefs.immersiveReader) WindowInsets(0) else WindowInsets.safeDrawing,
         topBar = {
             if (!prefs.immersiveReader || chromeVisible) {
                 TopAppBar(
@@ -298,7 +321,11 @@ fun ReaderScreen(
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.background(palette.surface)) {
+            Column(
+                modifier = Modifier
+                    .background(palette.surface)
+                    .then(if (!prefs.immersiveReader) Modifier.navigationBarsPadding() else Modifier)
+            ) {
                 // Offline synchronized TTS audio bar
                 if (showTtsControls || ttsState.isPlaying) {
                     HorizontalDivider(color = palette.textSecondary.copy(alpha = 0.2f))
@@ -348,7 +375,7 @@ fun ReaderScreen(
                     }
                 }
 
-                // Selected Verse Action Bar (4 Highlight Colors, Note, Share Image Card, TTS from here)
+                // Selected Verse Action Bar (4 Highlight Colors, Note, Copy, Share Image Card, TTS)
                 selectedVerse?.let { v ->
                     val existingHighlight = state.highlights[v.verseKey]
                     HorizontalDivider(color = palette.textSecondary.copy(alpha = 0.25f))
@@ -410,15 +437,29 @@ fun ReaderScreen(
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OutlinedButton(
                                 onClick = { showNoteDialogFor = v },
                                 modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                             ) {
-                                Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(" Nota", style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(" Nota", style = MaterialTheme.typography.labelSmall)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val text = "“${v.text}” — ${v.bookName} ${v.chapter}:${v.verse} (VBL) · QueVaPrimero"
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Versículo", text))
+                                    onCopyToast("Versículo copiado ✓")
+                                    selectedVerse = null
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Text(" Copiar", style = MaterialTheme.typography.labelSmall)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -426,10 +467,10 @@ fun ReaderScreen(
                                     selectedVerse = null
                                 },
                                 modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                             ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(" Tarjeta", style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Text(" Tarjeta", style = MaterialTheme.typography.labelSmall)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -438,10 +479,10 @@ fun ReaderScreen(
                                     selectedVerse = null
                                 },
                                 modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(" Oír", style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(" Oír", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -720,6 +761,7 @@ fun ReaderScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1194,7 +1236,7 @@ private fun ActiveLearningSection(
             Icon(Icons.Default.CheckCircle, contentDescription = null)
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                if (state.isCurrentUnitCompleted) "Lectura completada ✓" else "Marcar lectura como completada",
+                if (state.isCurrentUnitCompleted) "Lectura completada ✓ (toca para desmarcar)" else "Marcar lectura como completada",
                 fontWeight = FontWeight.Bold
             )
         }

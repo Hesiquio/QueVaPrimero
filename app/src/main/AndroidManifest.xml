@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Optional local reminder notifications on Android 13+ (no internet permission needed: 100% offline!) -->
+    <!-- Optional local reminder notifications on Android 13+ and boot reschedule (no internet permission needed: 100% offline!) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".QueVaPrimeroApp"
@@ -28,7 +29,7 @@
             </intent-filter>
         </activity>
 
-        <!-- FileProvider for sharing generated verse PNG cards -->
+        <!-- FileProvider for sharing generated verse PNG cards and Markdown exports -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -38,6 +39,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Reschedule daily gentle reminder automatically after phone reboot -->
+        <receiver
+            android:name=".notifications.BootCompletedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Home Screen Widget (Jetpack Glance) -->
         <receiver

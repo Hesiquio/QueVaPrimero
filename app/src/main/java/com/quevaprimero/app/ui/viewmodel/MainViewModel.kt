@@ -1,7 +1,10 @@
 package com.quevaprimero.app.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.quevaprimero.app.QueVaPrimeroApp
@@ -20,7 +23,10 @@ import com.quevaprimero.app.data.prefs.ReaderFontOption
 import com.quevaprimero.app.data.prefs.ReaderThemeMode
 import com.quevaprimero.app.data.prefs.UserPreferences
 import com.quevaprimero.app.data.repository.SearchResults
+import com.quevaprimero.app.data.repository.SearchScope
 import com.quevaprimero.app.data.seed.BibleAssetLoader
+import com.quevaprimero.app.data.seed.DailyVerseItem
+import com.quevaprimero.app.data.seed.FullBibleCatalog
 import com.quevaprimero.app.data.seed.MedalDefinition
 import com.quevaprimero.app.data.seed.ReadingUnit
 import com.quevaprimero.app.data.seed.StudyPlanCatalog
@@ -36,17 +42,21 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlin.random.Random
 
 data class ReaderPosition(
     val bookId: String = "1JN",
     val chapter: Int = 1,
-    val unitIndex: Int = 0
+    val unitIndex: Int = 0,
+    val targetVerse: Int? = null
 )
 
 data class ReaderScreenState(
     val bookId: String = "1JN",
     val chapter: Int = 1,
     val unitIndex: Int = 0,
+    val targetVerse: Int? = null,
+    val isInGuidedPlan: Boolean = true,
     val unitsInChapter: List<ReadingUnit> = emptyList(),
     val allChapterVerses: List<VerseEntity> = emptyList(),
     val visibleVerses: List<VerseEntity> = emptyList(),
@@ -71,6 +81,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isComebackSession = MutableStateFlow(false)
     val isComebackSession: StateFlow<Boolean> = _isComebackSession.asStateFlow()
+
+    private var dailyVersePool: List<DailyVerseItem> = emptyList()
+    private val _dailyVerse = MutableStateFlow(
+        DailyVerseItem(
+            b = "MAT", n = "Mateo", c = 6, v = 33,
+            t = "Busquen su reino en primer lugar, y su senda de justicia, y todo se les dará.",
+            g = "QueVaPrimero"
+        )
+    )
+    val dailyVerse: StateFlow<DailyVerseItem> = _dailyVerse.asStateFlow()
 
     val preferences: StateFlow<UserPreferences> = repo.prefs.preferencesFlow.stateIn(
         viewModelScope,
@@ -150,7 +170,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             verseCount = verses.size.coerceAtLeast(1),
             microBlocksEnabled = prefs.microBlocksEnabled
         )
-        val safeIdx = pos.unitIndex.coerceIn(0, (units.size - 1).coerceAtLeast(0))
+        // If a targetVerse was requested, auto-pick the unit containing that verse
+        val resolvedIdx = if (pos.targetVerse != null) {
+            units.indexOfFirst { pos.targetVerse in it.startVerse..it.endVerse }
+                .takeIf { it >= 0 } ?: pos.unitIndex
+        } else {
+            pos.unitIndex
+        }
+        val safeIdx = resolvedIdx.coerceIn(0, (units.size - 1).coerceAtLeast(0))
         val currentUnit = units.getOrNull(safeIdx)
         val visible = if (currentUnit != null) {
             verses.filter { it.verse in currentUnit.startVerse..currentUnit.endVerse }
@@ -169,6 +196,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             bookId = pos.bookId,
             chapter = pos.chapter,
             unitIndex = safeIdx,
+            targetVerse = pos.targetVerse,
+            isInGuidedPlan = StudyPlanCatalog.isInGuidedPlan(pos.bookId),
             unitsInChapter = units,
             allChapterVerses = verses,
             visibleVerses = visible,
@@ -183,6 +212,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _searchScope = MutableStateFlow(SearchScope.ALL)
+    val searchScope: StateFlow<SearchScope> = _searchScope.asStateFlow()
+
     private val _searchResults = MutableStateFlow(SearchResults())
     val searchResults: StateFlow<SearchResults> = _searchResults.asStateFlow()
 
@@ -194,6 +226,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            dailyVersePool = FullBibleCatalog.loadDailyVerses(app)
+            if (dailyVersePool.isNotEmpty()) {
+                val dayIdx = (LocalDate.now().dayOfYear - 1) % dailyVersePool.size
+                _dailyVerse.value = dailyVersePool[dayIdx]
+            }
+
             BibleAssetLoader.ensureSeeded(app, app.database)
             val snap = repo.prefs.getSnapshot()
             val today = LocalDate.now().toEpochDay()
@@ -208,6 +246,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             openReading(snap.lastBookId, snap.lastChapter, snap.lastUnitIndex, savePosition = false)
             _isBibleReady.value = true
         }
+    }
+
+    fun shuffleDailyVerse() {
+        if (dailyVersePool.size <= 1) return
+        val current = _dailyVerse.value
+        var pick = dailyVersePool[Random.nextInt(dailyVersePool.size)]
+        if (pick == current) {
+            pick = dailyVersePool[(dailyVersePool.indexOf(current) + 1) % dailyVersePool.size]
+        }
+        _dailyVerse.value = pick
+    }
+
+    fun showToast(message: String) {
+        _toastEvents.tryEmit(message)
     }
 
     fun dismissCalmPause() {
@@ -237,14 +289,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun openReading(bookId: String, chapter: Int, unitIndex: Int = 0, savePosition: Boolean = true) {
+    fun openReading(
+        bookId: String,
+        chapter: Int,
+        unitIndex: Int = 0,
+        targetVerse: Int? = null,
+        savePosition: Boolean = true
+    ) {
         tts.stop()
         viewModelScope.launch {
             val verses = repo.getChapterVerses(bookId, chapter)
             _chapterVerses.value = verses
-            _readerPosition.value = ReaderPosition(bookId, chapter, unitIndex)
-            if (savePosition) {
-                val firstVerse = verses.firstOrNull()?.verse ?: 1
+            _readerPosition.value = ReaderPosition(bookId, chapter, unitIndex, targetVerse)
+            // Save reading position for Home "Continuar donde me quedé" when reading guided plan books
+            if (savePosition && StudyPlanCatalog.isInGuidedPlan(bookId)) {
+                val firstVerse = targetVerse ?: verses.firstOrNull()?.verse ?: 1
                 repo.prefs.updateLastPosition(bookId, chapter, unitIndex, firstVerse)
             }
         }
@@ -262,13 +321,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             openReading(current.bookId, current.chapter + 1, 0)
             return true
         }
-        val bookIndex = StudyPlanCatalog.books.indexOfFirst { it.id == current.bookId }
-        val nextBook = StudyPlanCatalog.books.getOrNull(bookIndex + 1)
-        if (nextBook != null) {
-            openReading(nextBook.id, 1, 0)
-            return true
+        if (StudyPlanCatalog.isInGuidedPlan(current.bookId)) {
+            val bookIndex = StudyPlanCatalog.books.indexOfFirst { it.id == current.bookId }
+            val nextBook = StudyPlanCatalog.books.getOrNull(bookIndex + 1)
+            if (nextBook != null) {
+                openReading(nextBook.id, 1, 0)
+                return true
+            }
+            return false
+        } else {
+            val idx = FullBibleCatalog.allBooks.indexOfFirst { it.id == current.bookId }
+            val nextBook = FullBibleCatalog.allBooks.getOrNull(idx + 1)
+            if (nextBook != null) {
+                openReading(nextBook.id, 1, 0)
+                return true
+            }
+            return false
         }
-        return false
     }
 
     fun goToPreviousUnit(): Boolean {
@@ -281,29 +350,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             openReading(current.bookId, current.chapter - 1, 0)
             return true
         }
-        val bookIndex = StudyPlanCatalog.books.indexOfFirst { it.id == current.bookId }
-        val prevBook = StudyPlanCatalog.books.getOrNull(bookIndex - 1)
-        if (prevBook != null) {
-            openReading(prevBook.id, prevBook.chapters, 0)
-            return true
+        if (StudyPlanCatalog.isInGuidedPlan(current.bookId)) {
+            val bookIndex = StudyPlanCatalog.books.indexOfFirst { it.id == current.bookId }
+            val prevBook = StudyPlanCatalog.books.getOrNull(bookIndex - 1)
+            if (prevBook != null) {
+                openReading(prevBook.id, prevBook.chapters, 0)
+                return true
+            }
+            return false
+        } else {
+            val idx = FullBibleCatalog.allBooks.indexOfFirst { it.id == current.bookId }
+            val prevBook = FullBibleCatalog.allBooks.getOrNull(idx - 1)
+            if (prevBook != null) {
+                openReading(prevBook.id, prevBook.chapters, 0)
+                return true
+            }
+            return false
         }
-        return false
     }
 
-    fun markCurrentUnitComplete(onPlanCompleted: () -> Unit = {}) {
+    fun toggleCurrentUnitComplete(onPlanCompleted: () -> Unit = {}) {
         val st = readerState.value
         viewModelScope.launch {
-            val unlocked = repo.markUnitCompleted(
-                bookId = st.bookId,
-                chapter = st.chapter,
-                unitIndex = st.unitIndex,
-                totalUnitsInChapter = st.unitsInChapter.size.coerceAtLeast(1)
-            )
-            emitMedals(unlocked)
-            if (unlocked.any { it.id == "plan_complete" }) {
-                onPlanCompleted()
+            if (st.isCurrentUnitCompleted) {
+                repo.unmarkUnitCompleted(
+                    bookId = st.bookId,
+                    chapter = st.chapter,
+                    unitIndex = st.unitIndex,
+                    totalUnitsInChapter = st.unitsInChapter.size.coerceAtLeast(1)
+                )
+                _toastEvents.tryEmit("Lectura desmarcada")
             } else {
-                _toastEvents.tryEmit("¡Lectura completada! Gran paso hoy.")
+                val unlocked = repo.markUnitCompleted(
+                    bookId = st.bookId,
+                    chapter = st.chapter,
+                    unitIndex = st.unitIndex,
+                    totalUnitsInChapter = st.unitsInChapter.size.coerceAtLeast(1)
+                )
+                emitMedals(unlocked)
+                if (unlocked.any { it.id == "plan_complete" }) {
+                    onPlanCompleted()
+                } else {
+                    _toastEvents.tryEmit("¡Lectura completada! Gran paso hoy.")
+                }
             }
         }
     }
@@ -369,7 +458,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSearch(query: String) {
         _searchQuery.value = query
         viewModelScope.launch {
-            _searchResults.value = repo.searchAll(query)
+            _searchResults.value = repo.searchAll(query, _searchScope.value)
+        }
+    }
+
+    fun updateSearchScope(scope: SearchScope) {
+        _searchScope.value = scope
+        viewModelScope.launch {
+            _searchResults.value = repo.searchAll(_searchQuery.value, scope)
         }
     }
 
@@ -413,6 +509,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (res.isSuccess) "Cuaderno exportado en Markdown (.md) ✓"
                 else "Error al exportar: ${res.exceptionOrNull()?.message}"
             )
+        }
+    }
+
+    fun shareMarkdownDirectly(context: Context) {
+        viewModelScope.launch {
+            val res = backupManager.createShareableMarkdownFile()
+            val file = res.getOrNull()
+            if (file != null) {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/markdown"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "Mi Cuaderno de Estudio — QueVaPrimero")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, "Compartir Cuaderno (.md)"))
+            } else {
+                _toastEvents.tryEmit("No se pudo preparar el archivo .md")
+            }
         }
     }
 

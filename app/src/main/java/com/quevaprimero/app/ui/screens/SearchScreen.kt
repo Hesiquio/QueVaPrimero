@@ -5,10 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,6 +24,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,18 +37,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quevaprimero.app.data.repository.SearchResults
+import com.quevaprimero.app.data.repository.SearchScope
 import com.quevaprimero.app.data.seed.StudyPlanCatalog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     query: String,
+    scope: SearchScope,
     results: SearchResults,
     onQueryChange: (String) -> Unit,
-    onOpenPassage: (String, Int) -> Unit,
+    onScopeChange: (SearchScope) -> Unit,
+    onOpenPassage: (String, Int, Int?) -> Unit,
     onBack: () -> Unit
 ) {
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 title = { Text("Buscador 100% Offline") },
@@ -65,8 +76,8 @@ fun SearchScreen(
                 onValueChange = onQueryChange,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                placeholder = { Text("Busca en los 8 libros y en tus notas (ej. luz, pastor, paz)...") },
+                    .padding(top = 8.dp, bottom = 4.dp),
+                placeholder = { Text("Palabra o cita (ej. Salmos 23, Juan 3:16, paz, pastor)...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
@@ -79,14 +90,54 @@ fun SearchScreen(
                 shape = RoundedCornerShape(14.dp)
             )
 
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 6.dp)
+            ) {
+                items(SearchScope.entries) { item ->
+                    FilterChip(
+                        selected = scope == item,
+                        onClick = { onScopeChange(item) },
+                        label = { Text(item.label, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+
             LazyColumn(
+                modifier = Modifier.navigationBarsPadding(),
                 contentPadding = PaddingValues(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Direct scripture reference jump!
+                results.directRef?.let { ref ->
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenPassage(ref.book.id, ref.chapter, ref.verse) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    "⚡ Ir directo a ${ref.label}",
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    "Abrir inmediatamente en el lector (${ref.book.testament.label})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (query.trim().length < 2) {
                     item {
                         Text(
-                            "Escribe al menos 2 letras para buscar instantáneamente en los 4,903 versículos de la Versión Biblia Libre, tus notas, reflexiones y pensamientos rápidos.",
+                            "Escribe al menos 2 letras para buscar en los 66 libros completos (31,086 versículos VBL), tus notas y reflexiones — o escribe una cita directa como \"Salmos 23\" o \"Romanos 8:28\".",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(8.dp)
@@ -106,7 +157,7 @@ fun SearchScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenPassage(n.bookId, n.chapter) },
+                                    .clickable { onOpenPassage(n.bookId, n.chapter, n.verse) },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
@@ -132,7 +183,7 @@ fun SearchScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenPassage(r.bookId, r.chapter) },
+                                    .clickable { onOpenPassage(r.bookId, r.chapter, null) },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
@@ -157,7 +208,7 @@ fun SearchScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenPassage(v.bookId, v.chapter) },
+                                    .clickable { onOpenPassage(v.bookId, v.chapter, v.verse) },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
@@ -174,16 +225,17 @@ fun SearchScreen(
                         }
                     }
 
-                    if (results.verses.isEmpty() && results.notes.isEmpty() && results.reflections.isEmpty() && results.quickThoughts.isEmpty()) {
+                    if (results.directRef == null && results.verses.isEmpty() && results.notes.isEmpty() && results.reflections.isEmpty() && results.quickThoughts.isEmpty()) {
                         item {
                             Text(
-                                "No se encontraron coincidencias para \"$query\".",
+                                "No se encontraron coincidencias para \"$query\" en ${scope.label}.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(12.dp)
                             )
                         }
                     }
+                    item { Spacer(modifier = Modifier.height(16.dp)) }
                 }
             }
         }

@@ -21,6 +21,37 @@ import java.io.FileOutputStream
 object VerseImageSharer {
 
     fun shareVerseAsImage(context: Context, verse: VerseEntity) {
+        shareCustomVerseAsImage(
+            context = context,
+            bookId = verse.bookId,
+            bookName = verse.bookName,
+            chapter = verse.chapter,
+            verseNumber = verse.verse,
+            text = verse.text,
+            subtitle = "Dios antes que todo"
+        )
+    }
+
+    fun shareCustomVerseAsImage(
+        context: Context,
+        bookId: String,
+        bookName: String,
+        chapter: Int,
+        verseNumber: Int,
+        text: String,
+        subtitle: String = "Dios antes que todo"
+    ) {
+        val verse = VerseEntity(
+            bookId = bookId,
+            bookName = bookName,
+            chapter = chapter,
+            verse = verseNumber,
+            text = text
+        )
+        renderAndShare(context, verse, subtitle)
+    }
+
+    private fun renderAndShare(context: Context, verse: VerseEntity, subtitle: String) {
         val width = 1080
         val height = 1350
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -61,7 +92,7 @@ object VerseImageSharer {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC)
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("Dios antes que todo", width / 2f, 215f, subPaint)
+        canvas.drawText(subtitle, width / 2f, 215f, subPaint)
 
         // Verse quote text (auto-sized for long vs short verses)
         val textSizePx = when {

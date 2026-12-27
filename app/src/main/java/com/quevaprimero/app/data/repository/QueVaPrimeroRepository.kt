@@ -14,7 +14,9 @@ import com.quevaprimero.app.data.db.ReflectionAnswerEntity
 import com.quevaprimero.app.data.db.UnlockedMedalEntity
 import com.quevaprimero.app.data.db.VerseEntity
 import com.quevaprimero.app.data.prefs.UserPreferencesRepository
+import com.quevaprimero.app.data.seed.FullBibleCatalog
 import com.quevaprimero.app.data.seed.MedalDefinition
+import com.quevaprimero.app.data.seed.ParsedScriptureRef
 import com.quevaprimero.app.data.seed.StudyPlanCatalog
 import com.quevaprimero.app.widget.QueVaPrimeroWidgetUpdater
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +25,15 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 
+enum class SearchScope(val label: String) {
+    ALL("Toda la Biblia"),
+    PLAN_ONLY("Solo Plan"),
+    OLD_TESTAMENT("Antiguo Test."),
+    NEW_TESTAMENT("Nuevo Test.")
+}
+
 data class SearchResults(
+    val directRef: ParsedScriptureRef? = null,
     val verses: List<VerseEntity> = emptyList(),
     val notes: List<NoteEntity> = emptyList(),
     val reflections: List<ReflectionAnswerEntity> = emptyList(),
@@ -194,7 +204,6 @@ class QueVaPrimeroRepository(
         val hour = LocalTime.now().hour
         val today = LocalDate.now().toEpochDay()
 
-        // Mark this unit completed
         userDao.upsertProgress(
             ReadingProgressEntity(
                 unitId = "$bookId:$chapter:$unitIndex",
@@ -205,7 +214,6 @@ class QueVaPrimeroRepository(
                 completedHour = hour
             )
         )
-        // If chapter has only 1 unit or this is the last unit, also ensure chapter-level marker exists
         if (totalUnitsInChapter == 1 || unitIndex == totalUnitsInChapter - 1) {
             for (i in 0 until totalUnitsInChapter) {
                 userDao.upsertProgress(
@@ -221,7 +229,6 @@ class QueVaPrimeroRepository(
             }
         }
 
-        // Update guilt-free daily activity log
         val existingDay = userDao.getActivityDay(today)
         if (existingDay == null) {
             userDao.upsertActivityDay(ActivityDayEntity(today, 1, hour))
@@ -239,32 +246,58 @@ class QueVaPrimeroRepository(
         unlocked
     }
 
-    suspend fun searchAll(rawQuery: String): SearchResults = withContext(Dispatchers.IO) {
-        val q = rawQuery.trim()
-        if (q.length < 2) return@withContext SearchResults()
-
-        // Sanitize for FTS4 MATCH (append * for prefix matching), fallback to LIKE if punctuation breaks MATCH
-        val cleanTokens = q.replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-            .trim()
-            .split(Regex("\\s+"))
-            .filter { it.isNotEmpty() }
-
-        val verses = if (cleanTokens.isNotEmpty()) {
-            val ftsQuery = cleanTokens.joinToString(" ") { "$it*" }
-            runCatching { verseDao.searchVersesFts(ftsQuery) }
-                .getOrElse { verseDao.searchVersesLike(q) }
-                .ifEmpty { verseDao.searchVersesLike(q) }
+    suspend fun unmarkUnitCompleted(
+        bookId: String,
+        chapter: Int,
+        unitIndex: Int,
+        totalUnitsInChapter: Int
+    ) = withContext(Dispatchers.IO) {
+        if (totalUnitsInChapter <= 1) {
+            for (i in 0..3) {
+                userDao.deleteProgress("$bookId:$chapter:$i")
+            }
         } else {
-            verseDao.searchVersesLike(q)
+            userDao.deleteProgress("$bookId:$chapter:$unitIndex")
         }
-
-        SearchResults(
-            verses = verses,
-            notes = userDao.searchNotes(q),
-            reflections = userDao.searchReflections(q),
-            quickThoughts = userDao.searchQuickThoughts(q)
-        )
+        QueVaPrimeroWidgetUpdater.requestUpdate(context)
     }
+
+    suspend fun searchAll(rawQuery: String, scope: SearchScope = SearchScope.ALL): SearchResults =
+        withContext(Dispatchers.IO) {
+            val q = rawQuery.trim()
+            if (q.length < 2) return@withContext SearchResults()
+
+            val directRef = FullBibleCatalog.parseReference(q)
+
+            val cleanTokens = q.replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+                .trim()
+                .split(Regex("\\s+"))
+                .filter { it.isNotEmpty() }
+
+            val rawVerses = if (cleanTokens.isNotEmpty()) {
+                val ftsQuery = cleanTokens.joinToString(" ") { "$it*" }
+                runCatching { verseDao.searchVersesFts(ftsQuery) }
+                    .getOrElse { verseDao.searchVersesLike(q) }
+                    .ifEmpty { verseDao.searchVersesLike(q) }
+            } else {
+                verseDao.searchVersesLike(q)
+            }
+
+            val filteredVerses = when (scope) {
+                SearchScope.ALL -> rawVerses
+                SearchScope.PLAN_ONLY -> rawVerses.filter { StudyPlanCatalog.isInGuidedPlan(it.bookId) }
+                SearchScope.OLD_TESTAMENT -> rawVerses.filter { it.bookId in FullBibleCatalog.oldTestamentIds }
+                SearchScope.NEW_TESTAMENT -> rawVerses.filter { it.bookId in FullBibleCatalog.newTestamentIds }
+            }
+
+            SearchResults(
+                directRef = directRef,
+                verses = filteredVerses,
+                notes = userDao.searchNotes(q),
+                reflections = userDao.searchReflections(q),
+                quickThoughts = userDao.searchQuickThoughts(q)
+            )
+        }
 
     suspend fun evaluateMedals(): List<MedalDefinition> = withContext(Dispatchers.IO) {
         val progress = userDao.getAllProgressSync()
@@ -293,10 +326,20 @@ class QueVaPrimeroRepository(
         val stage2Done = stageChaptersDone(2)
         val stage3Done = stageChaptersDone(3)
         val stage4Done = stageChaptersDone(4)
-        val totalChaptersDone = stage1Done + stage2Done + stage3Done + stage4Done
+        val totalPlanChaptersDone = stage1Done + stage2Done + stage3Done + stage4Done
 
         val earlyDays = days.count { it.earliestHour < 9 }
         val distinctHighlightColors = highlights.map { it.colorKey }.toSet().size
+
+        val touchedBookIds = (
+            progress.map { it.bookId } +
+                highlights.map { it.bookId } +
+                notes.map { it.bookId } +
+                reflections.map { it.bookId }
+            ).toSet()
+
+        val otTouched = touchedBookIds.count { it in FullBibleCatalog.oldTestamentIds }
+        val nonPlanBooksTouched = touchedBookIds.count { !StudyPlanCatalog.isInGuidedPlan(it) }
 
         val checks = mapOf(
             "first_step" to (progress.isNotEmpty()),
@@ -304,7 +347,7 @@ class QueVaPrimeroRepository(
             "stage_2" to (stage2Done >= 21),
             "stage_3" to (stage3Done >= 68),
             "stage_4" to (stage4Done >= 28),
-            "plan_complete" to (totalChaptersDone >= 124),
+            "plan_complete" to (totalPlanChaptersDone >= 124),
             "early_bird" to (earlyDays >= 5),
             "comeback" to (snapshot.comebackCount >= 1),
             "steady_7" to (days.size >= 7),
@@ -314,7 +357,9 @@ class QueVaPrimeroRepository(
             "reflective" to (reflections.size >= 15),
             "explorer" to (lookups.size >= 10),
             "quick_mind" to (thoughts.size >= 5),
-            "quiz_master" to (quizzes.size >= 5)
+            "quiz_master" to (quizzes.size >= 5),
+            "ot_explorer" to (otTouched >= 1),
+            "full_bible" to (nonPlanBooksTouched >= 3)
         )
 
         val newlyUnlocked = mutableListOf<MedalDefinition>()

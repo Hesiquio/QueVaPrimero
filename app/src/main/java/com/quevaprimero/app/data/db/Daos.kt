@@ -14,6 +14,9 @@ interface VerseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(verses: List<VerseEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(verses: List<VerseEntity>)
+
     @Query("SELECT * FROM verses WHERE bookId = :bookId AND chapter = :chapter ORDER BY verse ASC")
     suspend fun getChapterVerses(bookId: String, chapter: Int): List<VerseEntity>
 

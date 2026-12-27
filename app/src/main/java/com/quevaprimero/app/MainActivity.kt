@@ -8,13 +8,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
@@ -26,10 +34,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,13 +49,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.quevaprimero.app.data.seed.FullBibleCatalog
 import com.quevaprimero.app.data.seed.MedalDefinition
+import com.quevaprimero.app.data.seed.StudyPlanCatalog
+import com.quevaprimero.app.share.VerseImageSharer
+import com.quevaprimero.app.ui.screens.BibleBrowserScreen
 import com.quevaprimero.app.ui.screens.CalmPauseScreen
 import com.quevaprimero.app.ui.screens.CelebrationScreen
 import com.quevaprimero.app.ui.screens.GlossaryScreen
@@ -102,6 +118,7 @@ class MainActivity : ComponentActivity() {
 private object Routes {
     const val HOME = "home"
     const val PLAN = "plan"
+    const val BIBLE = "bible"
     const val NOTEBOOK = "notebook"
     const val MEDALS = "medals"
     const val READER = "reader"
@@ -117,10 +134,12 @@ private fun QueVaPrimeroRoot(
     openContinueDirectly: Boolean,
     onConsumeOpenContinue: () -> Unit
 ) {
+    val context = LocalContext.current
     val isBibleReady by viewModel.isBibleReady.collectAsState()
     val prefs by viewModel.preferences.collectAsState()
     val showCalmPause by viewModel.showCalmPause.collectAsState()
     val isComeback by viewModel.isComebackSession.collectAsState()
+    val dailyVerse by viewModel.dailyVerse.collectAsState()
 
     val readerState by viewModel.readerState.collectAsState()
     val progressList by viewModel.readingProgress.collectAsState()
@@ -134,6 +153,7 @@ private fun QueVaPrimeroRoot(
     val glossaryLookups by viewModel.glossaryLookups.collectAsState()
     val ttsState by viewModel.ttsState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val searchScope by viewModel.searchScope.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -172,11 +192,16 @@ private fun QueVaPrimeroRoot(
     }
 
     if (!isBibleReady) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding(),
+            contentAlignment = Alignment.Center
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator()
                 Spacer(modifier = Modifier.height(14.dp))
-                Text("Preparando QueVaPrimero (VBL offline)...", style = MaterialTheme.typography.bodyMedium)
+                Text("Preparando Biblia completa (VBL offline)...", style = MaterialTheme.typography.bodyMedium)
             }
         }
         return
@@ -211,12 +236,14 @@ private fun QueVaPrimeroRoot(
     val bottomTabs = listOf(
         Triple(Routes.HOME, "Inicio", Icons.Default.Home),
         Triple(Routes.PLAN, "Plan", Icons.Default.Map),
+        Triple(Routes.BIBLE, "Biblia", Icons.AutoMirrored.Filled.MenuBook),
         Triple(Routes.NOTEBOOK, "Cuaderno", Icons.Default.Book),
         Triple(Routes.MEDALS, "Medallas", Icons.Default.EmojiEvents)
     )
     val showBottomBar = currentRoute in bottomTabs.map { it.first }
 
     Scaffold(
+        contentWindowInsets = if (showBottomBar) WindowInsets.safeDrawing else WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
@@ -234,7 +261,7 @@ private fun QueVaPrimeroRoot(
                                 }
                             },
                             icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) }
+                            label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
@@ -244,19 +271,22 @@ private fun QueVaPrimeroRoot(
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            modifier = Modifier.padding(if (showBottomBar) innerPadding else androidx.compose.foundation.layout.PaddingValues())
+            modifier = Modifier.padding(if (showBottomBar) innerPadding else PaddingValues())
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
                     prefs = prefs,
+                    dailyVerse = dailyVerse,
                     progressList = progressList,
                     activityDays = activityDays,
                     unlockedMedalCount = unlockedMedals.size,
                     isComeback = isComeback,
-                    onContinueReading = { b, c, u ->
-                        viewModel.openReading(b, c, u)
+                    onContinueReading = { b, c, u, v ->
+                        viewModel.openReading(b, c, u, targetVerse = v)
                         navController.navigate(Routes.READER)
                     },
+                    onShuffleDailyVerse = viewModel::shuffleDailyVerse,
+                    onCopyToast = viewModel::showToast,
                     onOpenSearch = { navController.navigate(Routes.SEARCH) },
                     onOpenGlossary = { navController.navigate(Routes.GLOSSARY) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -278,21 +308,32 @@ private fun QueVaPrimeroRoot(
                 )
             }
 
+            composable(Routes.BIBLE) {
+                BibleBrowserScreen(
+                    progressList = progressList,
+                    onOpenChapter = { b, c, v ->
+                        viewModel.openReading(b, c, 0, targetVerse = v)
+                        navController.navigate(Routes.READER)
+                    }
+                )
+            }
+
             composable(Routes.NOTEBOOK) {
                 NotebookScreen(
                     highlights = highlights,
                     notes = notes,
                     reflections = reflections,
                     quickThoughts = quickThoughts,
-                    onOpenPassage = { b, c ->
-                        viewModel.openReading(b, c, 0)
+                    onOpenPassage = { b, c, v ->
+                        viewModel.openReading(b, c, 0, targetVerse = v)
                         navController.navigate(Routes.READER)
                     },
                     onDeleteNote = viewModel::deleteNote,
                     onDeleteThought = viewModel::deleteQuickThought,
                     onExportMarkdown = {
                         exportMarkdownLauncher.launch("QueVaPrimero_Cuaderno_$dateTag.md")
-                    }
+                    },
+                    onShareMarkdown = { viewModel.shareMarkdownDirectly(context) }
                 )
             }
 
@@ -307,7 +348,12 @@ private fun QueVaPrimeroRoot(
                     quickThoughts = quickThoughts,
                     quizzes = quizzes,
                     glossaryLookups = glossaryLookups,
-                    comebackCount = prefs.comebackCount
+                    comebackCount = prefs.comebackCount,
+                    onOpenPromiseChapter = { b, c, v ->
+                        viewModel.openReading(b, c, 0, targetVerse = v)
+                        navController.navigate(Routes.READER)
+                    },
+                    onCopyToast = viewModel::showToast
                 )
             }
 
@@ -329,10 +375,11 @@ private fun QueVaPrimeroRoot(
                     },
                     onPrevUnit = { viewModel.goToPreviousUnit() },
                     onMarkCompleted = {
-                        viewModel.markCurrentUnitComplete(
+                        viewModel.toggleCurrentUnitComplete(
                             onPlanCompleted = { navController.navigate(Routes.CELEBRATION) }
                         )
                     },
+                    onCopyToast = viewModel::showToast,
                     onToggleHighlight = viewModel::toggleHighlight,
                     onSaveNote = { v, txt -> viewModel.saveNote(v, txt) },
                     onAddQuickThought = viewModel::addQuickThought,
@@ -361,10 +408,12 @@ private fun QueVaPrimeroRoot(
             composable(Routes.SEARCH) {
                 SearchScreen(
                     query = searchQuery,
+                    scope = searchScope,
                     results = searchResults,
                     onQueryChange = viewModel::updateSearch,
-                    onOpenPassage = { b, c ->
-                        viewModel.openReading(b, c, 0)
+                    onScopeChange = viewModel::updateSearchScope,
+                    onOpenPassage = { b, c, v ->
+                        viewModel.openReading(b, c, 0, targetVerse = v)
                         navController.navigate(Routes.READER)
                     },
                     onBack = { navController.popBackStack() }
@@ -393,6 +442,7 @@ private fun QueVaPrimeroRoot(
                     onExportMarkdown = {
                         exportMarkdownLauncher.launch("QueVaPrimero_Cuaderno_$dateTag.md")
                     },
+                    onShareMarkdown = { viewModel.shareMarkdownDirectly(context) },
                     onExportJsonBackup = {
                         exportJsonLauncher.launch("QueVaPrimero_Respaldo_$dateTag.qvp.json")
                     },
@@ -403,7 +453,10 @@ private fun QueVaPrimeroRoot(
             }
 
             composable(Routes.CELEBRATION) {
-                val completedChapters = progressList.map { "${it.bookId}:${it.chapter}" }.toSet().size
+                val completedChapters = progressList
+                    .filter { StudyPlanCatalog.isInGuidedPlan(it.bookId) }
+                    .map { "${it.bookId}:${it.chapter}" }
+                    .toSet().size
                 CelebrationScreen(
                     completedChaptersCount = completedChapters,
                     daysCount = activityDays.size,
@@ -424,20 +477,71 @@ private fun QueVaPrimeroRoot(
         }
     }
 
-    // Celebratory Medal Unlocked Dialog
+    // Celebratory Medal Unlocked Dialog with Promise & Hope Verse
     newlyUnlockedMedal?.let { medal ->
         AlertDialog(
             onDismissRequest = { newlyUnlockedMedal = null },
             title = { Text("${medal.emoji} ¡Nueva Medalla!") },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(medal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(medal.subtitle)
+                    Text(medal.subtitle, style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        "✨ Promesa de esperanza · ${medal.promiseRef} (VBL)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        "“${medal.promiseText}”",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontStyle = FontStyle.Italic
+                    )
+                    Text(
+                        medal.hopeNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        StudyPlanCatalog.PROMISE_HOPE_DISCLAIMER,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val bName = FullBibleCatalog.getBookOrDefault(medal.promiseBookId).name
+                                VerseImageSharer.shareCustomVerseAsImage(
+                                    context = context,
+                                    bookId = medal.promiseBookId,
+                                    bookName = bName,
+                                    chapter = medal.promiseChapter,
+                                    verseNumber = medal.promiseVerse,
+                                    text = medal.promiseText,
+                                    subtitle = "Promesa de esperanza · ${medal.title}"
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Compartir tarjeta", style = MaterialTheme.typography.labelSmall) }
+                    }
                 }
             },
             confirmButton = {
-                Button(onClick = { newlyUnlockedMedal = null }) { Text("¡Seguir adelante!") }
+                Button(onClick = { newlyUnlockedMedal = null }) { Text("¡Amén, seguir!") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    val b = medal.promiseBookId
+                    val c = medal.promiseChapter
+                    val v = medal.promiseVerse
+                    newlyUnlockedMedal = null
+                    viewModel.openReading(b, c, 0, targetVerse = v)
+                    navController.navigate(Routes.READER)
+                }) { Text("Leer capítulo") }
             }
         )
     }

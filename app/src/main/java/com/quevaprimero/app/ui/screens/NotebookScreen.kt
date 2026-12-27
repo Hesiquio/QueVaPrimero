@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -56,10 +57,11 @@ fun NotebookScreen(
     notes: List<NoteEntity>,
     reflections: List<ReflectionAnswerEntity>,
     quickThoughts: List<QuickThoughtEntity>,
-    onOpenPassage: (String, Int) -> Unit,
+    onOpenPassage: (String, Int, Int?) -> Unit,
     onDeleteNote: (Long) -> Unit,
     onDeleteThought: (Long) -> Unit,
-    onExportMarkdown: () -> Unit
+    onExportMarkdown: () -> Unit,
+    onShareMarkdown: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedColorFilter by remember { mutableStateOf<HighlightColor?>(null) }
@@ -76,7 +78,7 @@ fun NotebookScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "Mi Cuaderno",
                     style = MaterialTheme.typography.headlineSmall,
@@ -89,8 +91,13 @@ fun NotebookScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onExportMarkdown) {
-                Icon(Icons.Default.Download, contentDescription = "Exportar a Markdown (.md)")
+            Row {
+                IconButton(onClick = onShareMarkdown) {
+                    Icon(Icons.Default.Share, contentDescription = "Compartir Cuaderno (.md)")
+                }
+                IconButton(onClick = onExportMarkdown) {
+                    Icon(Icons.Default.Download, contentDescription = "Guardar en Markdown (.md)")
+                }
             }
         }
 
@@ -157,7 +164,7 @@ fun NotebookScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenPassage(h.bookId, h.chapter) },
+                                    .clickable { onOpenPassage(h.bookId, h.chapter, h.verse) },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
@@ -197,7 +204,7 @@ fun NotebookScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenPassage(n.bookId, n.chapter) },
+                                    .clickable { onOpenPassage(n.bookId, n.chapter, n.verse) },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
@@ -238,7 +245,7 @@ fun NotebookScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenPassage(r.bookId, r.chapter) },
+                                    .clickable { onOpenPassage(r.bookId, r.chapter, null) },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
@@ -276,7 +283,7 @@ fun NotebookScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenPassage(t.bookId, t.chapter) },
+                                    .clickable { onOpenPassage(t.bookId, t.chapter, t.verse) },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {

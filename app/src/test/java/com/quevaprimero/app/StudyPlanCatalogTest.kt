@@ -1,7 +1,10 @@
 package com.quevaprimero.app
 
+import com.quevaprimero.app.data.seed.FullBibleCatalog
 import com.quevaprimero.app.data.seed.StudyPlanCatalog
+import com.quevaprimero.app.data.seed.Testament
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,6 +15,51 @@ class StudyPlanCatalogTest {
         assertEquals(4, StudyPlanCatalog.stages.size)
         assertEquals(8, StudyPlanCatalog.books.size)
         assertEquals(124, StudyPlanCatalog.books.sumOf { it.chapters })
+    }
+
+    @Test
+    fun fullBibleCatalogHasAll66BooksAnd1189Chapters() {
+        assertEquals(66, FullBibleCatalog.allBooks.size)
+        assertEquals(39, FullBibleCatalog.allBooks.count { it.testament == Testament.OLD })
+        assertEquals(27, FullBibleCatalog.allBooks.count { it.testament == Testament.NEW })
+        assertEquals(1189, FullBibleCatalog.allBooks.sumOf { it.chapters })
+    }
+
+    @Test
+    fun scriptureReferenceParserHandlesSpanishRefs() {
+        val ps23 = FullBibleCatalog.parseReference("Salmos 23")
+        assertNotNull(ps23)
+        assertEquals("PSA", ps23!!.book.id)
+        assertEquals(23, ps23.chapter)
+
+        val jn316 = FullBibleCatalog.parseReference("Juan 3:16")
+        assertNotNull(jn316)
+        assertEquals("JHN", jn316!!.book.id)
+        assertEquals(3, jn316.chapter)
+        assertEquals(16, jn316.verse)
+
+        val firstJn = FullBibleCatalog.parseReference("1 juan 4:8")
+        assertNotNull(firstJn)
+        assertEquals("1JN", firstJn!!.book.id)
+        assertEquals(4, firstJn.chapter)
+        assertEquals(8, firstJn.verse)
+
+        val rom = FullBibleCatalog.parseReference("rom 8:28")
+        assertNotNull(rom)
+        assertEquals("ROM", rom!!.book.id)
+        assertEquals(8, rom.chapter)
+        assertEquals(28, rom.verse)
+    }
+
+    @Test
+    fun all18MedalsHavePromiseVersesAndHopeNotes() {
+        assertEquals(18, StudyPlanCatalog.medals.size)
+        for (medal in StudyPlanCatalog.medals) {
+            assertTrue(medal.promiseRef.isNotBlank())
+            assertTrue(medal.promiseText.isNotBlank())
+            assertTrue(medal.hopeNote.isNotBlank())
+            assertNotNull(FullBibleCatalog.byId[medal.promiseBookId])
+        }
     }
 
     @Test

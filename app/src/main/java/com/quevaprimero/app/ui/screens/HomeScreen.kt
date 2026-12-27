@@ -1,5 +1,8 @@
 package com.quevaprimero.app.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,9 +24,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -35,29 +41,36 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quevaprimero.app.data.db.ActivityDayEntity
 import com.quevaprimero.app.data.db.ReadingProgressEntity
 import com.quevaprimero.app.data.prefs.UserPreferences
+import com.quevaprimero.app.data.seed.DailyVerseItem
 import com.quevaprimero.app.data.seed.StudyPlanCatalog
+import com.quevaprimero.app.share.VerseImageSharer
 import java.time.DayOfWeek
 import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
     prefs: UserPreferences,
+    dailyVerse: DailyVerseItem,
     progressList: List<ReadingProgressEntity>,
     activityDays: List<ActivityDayEntity>,
     unlockedMedalCount: Int,
     isComeback: Boolean,
-    onContinueReading: (String, Int, Int) -> Unit,
+    onContinueReading: (String, Int, Int, Int?) -> Unit,
+    onShuffleDailyVerse: () -> Unit,
+    onCopyToast: (String) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenGlossary: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -65,12 +78,17 @@ fun HomeScreen(
     onOpenCelebration: () -> Unit,
     onToggleKindle: (Boolean) -> Unit
 ) {
-    val completedChapters = progressList.map { "${it.bookId}:${it.chapter}" }.toSet()
+    val context = LocalContext.current
+    val completedPlanChapters = progressList
+        .filter { StudyPlanCatalog.isInGuidedPlan(it.bookId) }
+        .map { "${it.bookId}:${it.chapter}" }
+        .toSet()
     val totalChapters = 124
-    val progressRatio = (completedChapters.size.toFloat() / totalChapters).coerceIn(0f, 1f)
+    val progressRatio = (completedPlanChapters.size.toFloat() / totalChapters).coerceIn(0f, 1f)
 
     val currentBook = StudyPlanCatalog.getBook(prefs.lastBookId)
-    val currentStage = StudyPlanCatalog.stages.first { it.number == currentBook.stageNumber }
+    val currentStage = StudyPlanCatalog.stages.firstOrNull { it.number == currentBook.stageNumber }
+        ?: StudyPlanCatalog.stages.first()
     val currentGuide = StudyPlanCatalog.getStudyGuide(prefs.lastBookId, prefs.lastChapter)
 
     val today = LocalDate.now()
@@ -108,7 +126,7 @@ fun HomeScreen(
                 }
                 Row {
                     IconButton(onClick = onOpenSearch) {
-                        Icon(Icons.Default.Search, contentDescription = "Buscar en la Biblia y notas")
+                        Icon(Icons.Default.Search, contentDescription = "Buscar en toda la Biblia")
                     }
                     IconButton(onClick = onOpenGlossary) {
                         Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Glosario bíblico")
@@ -197,7 +215,6 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // "¿Dónde íbamos?" context snippet
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color.Black.copy(alpha = 0.18f)
@@ -213,7 +230,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Button(
-                        onClick = { onContinueReading(prefs.lastBookId, prefs.lastChapter, prefs.lastUnitIndex) },
+                        onClick = { onContinueReading(prefs.lastBookId, prefs.lastChapter, prefs.lastUnitIndex, null) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -228,6 +245,114 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleSmall
                         )
+                    }
+                }
+            }
+        }
+
+        // Daily Verse Card (385+ curated VBL verses, 1 per day + random shuffle!)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "🌅 Versículo del día",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Text(
+                                    dailyVerse.g,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onShuffleDailyVerse,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Casino,
+                                contentDescription = "Otro versículo al azar",
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "“${dailyVerse.t}”",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontStyle = FontStyle.Italic
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = "— ${dailyVerse.reference} (VBL)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { onContinueReading(dailyVerse.b, dailyVerse.c, 0, dailyVerse.v) },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text("Leer capítulo →")
+                        }
+                        Row {
+                            IconButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val text = "“${dailyVerse.t}” — ${dailyVerse.reference} (VBL) · QueVaPrimero"
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Versículo", text))
+                                    onCopyToast("Versículo copiado ✓")
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Copiar versículo", modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(
+                                onClick = {
+                                    VerseImageSharer.shareCustomVerseAsImage(
+                                        context = context,
+                                        bookId = dailyVerse.b,
+                                        bookName = dailyVerse.n,
+                                        chapter = dailyVerse.c,
+                                        verseNumber = dailyVerse.v,
+                                        text = dailyVerse.t,
+                                        subtitle = "Versículo del día · Dios antes que todo"
+                                    )
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = "Compartir tarjeta PNG", modifier = Modifier.size(18.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -361,7 +486,7 @@ fun HomeScreen(
                     ) {
                         Text("Plan Empezar por Jesús", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "${completedChapters.size} / $totalChapters cap.",
+                            "${completedPlanChapters.size} / $totalChapters cap.",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -379,7 +504,7 @@ fun HomeScreen(
                         val stageBooks = StudyPlanCatalog.books.filter { it.stageNumber == stage.number }
                         val totalStage = stageBooks.sumOf { it.chapters }
                         val doneStage = stageBooks.sumOf { b ->
-                            (1..b.chapters).count { "${b.id}:$it" in completedChapters }
+                            (1..b.chapters).count { "${b.id}:$it" in completedPlanChapters }
                         }
                         Row(
                             modifier = Modifier
@@ -403,8 +528,7 @@ fun HomeScreen(
             }
         }
 
-        // Celebration entry point when plan is complete or user wants journey summary
-        if (completedChapters.size >= totalChapters || unlockedMedalCount > 0) {
+        if (completedPlanChapters.size >= totalChapters || unlockedMedalCount > 0) {
             item {
                 Card(
                     modifier = Modifier
@@ -424,7 +548,7 @@ fun HomeScreen(
                         )
                         Column(modifier = Modifier.padding(start = 12.dp)) {
                             Text(
-                                if (completedChapters.size >= totalChapters) "¡Completaste el plan! Ver resumen y celebrar"
+                                if (completedPlanChapters.size >= totalChapters) "¡Completaste el plan! Ver resumen y celebrar"
                                 else "Resumen de tu recorrido ($unlockedMedalCount medallas)",
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer

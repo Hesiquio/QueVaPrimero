@@ -235,6 +235,17 @@ class ExportBackupManager(
         }
     }
 
+    suspend fun createShareableMarkdownFile(): Result<java.io.File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val md = generateMarkdownReport()
+            val dir = java.io.File(context.cacheDir, "shared_markdown").apply { mkdirs() }
+            val dateTag = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+            val file = java.io.File(dir, "QueVaPrimero_Cuaderno_$dateTag.md")
+            file.writeText(md, Charsets.UTF_8)
+            file
+        }
+    }
+
     suspend fun exportJsonBackupToUri(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val dao = db.userDataDao()

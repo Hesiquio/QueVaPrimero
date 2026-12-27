@@ -87,7 +87,13 @@ data class MedalDefinition(
     val subtitle: String,
     val category: MedalCategory,
     val emoji: String,
-    val targetCount: Int
+    val targetCount: Int,
+    val promiseRef: String,
+    val promiseBookId: String,
+    val promiseChapter: Int,
+    val promiseVerse: Int,
+    val promiseText: String,
+    val hopeNote: String
 )
 
 object StudyPlanCatalog {
@@ -213,7 +219,20 @@ object StudyPlanCatalog {
 
     val booksById: Map<String, PlanBook> = books.associateBy { it.id }
 
-    fun getBook(bookId: String): PlanBook = booksById[bookId] ?: books.first()
+    fun isInGuidedPlan(bookId: String): Boolean = bookId in booksById
+
+    fun getBook(bookId: String): PlanBook = booksById[bookId] ?: run {
+        val full = FullBibleCatalog.getBookOrDefault(bookId)
+        PlanBook(
+            id = full.id,
+            name = full.name,
+            stageNumber = 0,
+            chapters = full.chapters,
+            tagline = "${full.testament.label} · ${full.category}",
+            whyNow = "Lectura libre de toda la Escritura (Versión Biblia Libre).",
+            keyFocus = "Escuchar la voz de Dios en toda la Biblia."
+        )
+    }
 
     /**
      * Splits a chapter's verse count into ADHD-friendly micro-blocks (~14-22 verses, 2-4 min)
@@ -777,8 +796,10 @@ object StudyPlanCatalog {
         if (exact != null) return exact
 
         val book = getBook(bookId)
-        val stage = stages.first { it.number == book.stageNumber }
-        val prevContext = if (chapter > 1) {
+        val stage = stages.firstOrNull { it.number == book.stageNumber }
+        val prevContext = if (stage == null) {
+            "Lectura libre en ${book.name} (${book.tagline}). Tómate tu tiempo para subrayar y anotar lo que hable a tu corazón."
+        } else if (chapter > 1) {
             "Seguimos avanzando en ${book.name}. En el capítulo ${chapter - 1} profundizamos en ${book.tagline.lowercase()}; ahora damos el siguiente paso."
         } else {
             "Comenzamos ${book.name} dentro de la Etapa ${stage.number} (${stage.title}): ${book.whyNow}"
@@ -856,7 +877,7 @@ object StudyPlanCatalog {
                     note = "El cierre de Lucas prepara directamente la historia del Espíritu Santo en Hechos."
                 ) else null
             )
-            else -> StudyFallback(
+            "ACT" -> StudyFallback(
                 question = "¿Quién es el protagonista silencioso que impulsa a los creyentes a través de Hechos $chapter?",
                 options = listOf(
                     "El Espíritu Santo guiando la misión de Jesús",
@@ -872,13 +893,28 @@ object StudyPlanCatalog {
                     note = "El fruto que ves en Hechos nace de permanecer conectados a Jesús, la Vid verdadera."
                 ) else null
             )
+            else -> StudyFallback(
+                question = "Al leer ${book.name} $chapter, ¿qué actitud nos ayuda más a aprovechar la Escritura?",
+                options = listOf(
+                    "Leer con atención buscando conocer el carácter fiel de Dios y aplicarlo hoy",
+                    "Leer deprisa sin reflexionar",
+                    "Olvidar cómo conecta con el resto de la Biblia"
+                ),
+                correctIndex = 0,
+                explanation = "Toda la Escritura nos señala el carácter fiel, justo y amoroso de Dios.",
+                reflection = "¿Qué versículo o idea de ${book.name} $chapter habla más a tu corazón hoy?",
+                connection = null
+            )
         }
 
         return ChapterStudyGuide(
             bookId = bookId,
             chapter = chapter,
             title = "${book.name} $chapter · ${book.tagline}",
-            contextSummary = "Lectura de ${book.name} $chapter. Enfócate en observar quién es Jesús y cómo responde a las personas en este pasaje.",
+            contextSummary = if (stage != null)
+                "Lectura de ${book.name} $chapter. Enfócate en observar quién es Jesús y cómo responde a las personas en este pasaje."
+            else
+                "Lectura libre de ${book.name} $chapter (${book.tagline}). Puedes subrayar, añadir notas y escuchar en audio offline.",
             whereWereWe = prevContext,
             quiz = QuizQuestion(
                 key = "$bookId:$chapter",
@@ -935,27 +971,140 @@ object StudyPlanCatalog {
         }
     }
 
+    const val PROMISE_HOPE_DISCLAIMER =
+        "Las promesas de la Biblia no son fórmulas instantáneas, sino un ancla viva de esperanza en la fidelidad y el tiempo perfecto de Dios."
+
     val medals: List<MedalDefinition> = listOf(
         // Etapas del Plan
-        MedalDefinition("first_step", "Primer Paso", "Completaste tu primera lectura del plan", MedalCategory.STAGES, "🌱", 1),
-        MedalDefinition("stage_1", "Cimientos", "Completaste la Etapa 1: 1, 2 y 3 Juan", MedalCategory.STAGES, "🏛️", 7),
-        MedalDefinition("stage_2", "Conociendo al 'Yo Soy'", "Completaste la Etapa 2: Evangelio de Juan", MedalCategory.STAGES, "✨", 21),
-        MedalDefinition("stage_3", "Caminando con Él", "Completaste la Etapa 3: Marcos, Mateo y Lucas", MedalCategory.STAGES, "👣", 68),
-        MedalDefinition("stage_4", "Iglesia en Marcha", "Completaste la Etapa 4: Hechos de los Apóstoles", MedalCategory.STAGES, "🔥", 28),
-        MedalDefinition("plan_complete", "Jesús Primero", "Completaste los 8 libros del plan Empezar por Jesús", MedalCategory.STAGES, "👑", 124),
+        MedalDefinition(
+            id = "first_step", title = "Primer Paso", subtitle = "Completaste tu primera lectura del plan",
+            category = MedalCategory.STAGES, emoji = "🌱", targetCount = 1,
+            promiseRef = "Filipenses 1:6", promiseBookId = "PHP", promiseChapter = 1, promiseVerse = 6,
+            promiseText = "Estoy completamente seguro de que Dios, quien comenzó esta buena obra en ustedes, la continuará y la terminará hasta el día en que vuelva Cristo Jesús.",
+            hopeNote = "Quien empezó esta buena obra en tu corazón es fiel para acompañarte en cada etapa."
+        ),
+        MedalDefinition(
+            id = "stage_1", title = "Cimientos", subtitle = "Completaste la Etapa 1: 1, 2 y 3 Juan",
+            category = MedalCategory.STAGES, emoji = "🏛️", targetCount = 7,
+            promiseRef = "1 Juan 4:19", promiseBookId = "1JN", promiseChapter = 4, promiseVerse = 19,
+            promiseText = "Nosotros amamos porque él nos amó primero.",
+            hopeNote = "Tu fe descansa sobre un cimiento seguro: el amor de Dios que te buscó primero."
+        ),
+        MedalDefinition(
+            id = "stage_2", title = "Conociendo al 'Yo Soy'", subtitle = "Completaste la Etapa 2: Evangelio de Juan",
+            category = MedalCategory.STAGES, emoji = "✨", targetCount = 21,
+            promiseRef = "Juan 8:12", promiseBookId = "JHN", promiseChapter = 8, promiseVerse = 12,
+            promiseText = "Jesús habló una vez más al pueblo, diciéndoles: “Yo soy la luz del mundo. Si me siguen, no caminarán en la oscuridad, sino que tendrán la luz que da vida”.",
+            hopeNote = "En cualquier temporada incierta, Jesús promete ser tu luz paso a paso."
+        ),
+        MedalDefinition(
+            id = "stage_3", title = "Caminando con Él", subtitle = "Completaste la Etapa 3: Marcos, Mateo y Lucas",
+            category = MedalCategory.STAGES, emoji = "👣", targetCount = 68,
+            promiseRef = "Mateo 11:28", promiseBookId = "MAT", promiseChapter = 11, promiseVerse = 28,
+            promiseText = "Vengan a mí todos ustedes que luchan y están cargados. Yo les daré descanso.",
+            hopeNote = "Caminar con Jesús no es una carga pesada, sino la esperanza de descanso verdadero para el alma."
+        ),
+        MedalDefinition(
+            id = "stage_4", title = "Iglesia en Marcha", subtitle = "Completaste la Etapa 4: Hechos de los Apóstoles",
+            category = MedalCategory.STAGES, emoji = "🔥", targetCount = 28,
+            promiseRef = "Isaías 40:31", promiseBookId = "ISA", promiseChapter = 40, promiseVerse = 31,
+            promiseText = "Pero los que confían en el Señor verán renovadas sus fuerzas. Volarán alto con alas como las águilas. Correrán sin cansarse; caminarán sin desfallecer.",
+            hopeNote = "Cuando tus fuerzas parezcan cortas, su Espíritu sostiene y renueva tu esperanza."
+        ),
+        MedalDefinition(
+            id = "plan_complete", title = "Jesús Primero", subtitle = "Completaste los 8 libros del plan Empezar por Jesús",
+            category = MedalCategory.STAGES, emoji = "👑", targetCount = 124,
+            promiseRef = "Apocalipsis 21:4", promiseBookId = "REV", promiseChapter = 21, promiseVerse = 4,
+            promiseText = "El enjugará toda lágrima de sus ojos, y la muerte no volverá a ocurrir. Y nunca más habrá lamento, llanto, o dolor, pues las cosas pasadas ya no existen.",
+            hopeNote = "La gran esperanza de toda la Escritura: un futuro eterno junto a Él donde toda lágrima será enjugada."
+        ),
 
         // Hábito QueVaPrimero (ADHD friendly, sin culpa)
-        MedalDefinition("early_bird", "Dios antes que todo", "Leíste 5 días distintos antes de las 9:00 AM", MedalCategory.HABITS, "🌅", 5),
-        MedalDefinition("comeback", "Volver al Camino", "Regresaste a leer tras una pausa de 5+ días. ¡Nunca rendirse!", MedalCategory.HABITS, "💛", 1),
-        MedalDefinition("steady_7", "Siete Días con Él", "Acumulaste 7 días de lectura (a tu ritmo, sin presión)", MedalCategory.HABITS, "📅", 7),
-        MedalDefinition("steady_30", "Ritmo de Vida", "Acumulaste 30 días compartiendo tiempo con la Palabra", MedalCategory.HABITS, "🌿", 30),
+        MedalDefinition(
+            id = "early_bird", title = "Dios antes que todo", subtitle = "Leíste 5 días distintos antes de las 9:00 AM",
+            category = MedalCategory.HABITS, emoji = "🌅", targetCount = 5,
+            promiseRef = "Mateo 6:33", promiseBookId = "MAT", promiseChapter = 6, promiseVerse = 33,
+            promiseText = "Busquen su reino en primer lugar, y su senda de justicia, y todo se les dará.",
+            hopeNote = "Poner a Dios primero ordena el corazón y nos recuerda que Él cuida de nuestro mañana."
+        ),
+        MedalDefinition(
+            id = "comeback", title = "Volver al Camino", subtitle = "Regresaste a leer tras una pausa de 5+ días. ¡Nunca rendirse!",
+            category = MedalCategory.HABITS, emoji = "💛", targetCount = 1,
+            promiseRef = "Lamentaciones 3:22", promiseBookId = "LAM", promiseChapter = 3, promiseVerse = 22,
+            promiseText = "Es por el amor fiel del Señor que nuestras vidas no están destruidas, pues con sus actos de misericordia nunca nos ha fallado.",
+            hopeNote = "Cada mañana es una hoja nueva: Su misericordia siempre te espera con los brazos abiertos."
+        ),
+        MedalDefinition(
+            id = "steady_7", title = "Siete Días con Él", subtitle = "Acumulaste 7 días de lectura (a tu ritmo, sin presión)",
+            category = MedalCategory.HABITS, emoji = "📅", targetCount = 7,
+            promiseRef = "Salmos 23:1", promiseBookId = "PSA", promiseChapter = 23, promiseVerse = 1,
+            promiseText = "El Señor es mi pastor, y por ello tengo todo lo que necesito.",
+            hopeNote = "El Buen Pastor camina contigo día tras día, incluso cuando el paso parece pequeño."
+        ),
+        MedalDefinition(
+            id = "steady_30", title = "Ritmo de Vida", subtitle = "Acumulaste 30 días compartiendo tiempo con la Palabra",
+            category = MedalCategory.HABITS, emoji = "🌿", targetCount = 30,
+            promiseRef = "Jeremías 29:11", promiseBookId = "JER", promiseChapter = 29, promiseVerse = 11,
+            promiseText = "Yo sé lo que pienso hacer por ustedes, declara el Señor. Planeo cosas buenas para ti y no malas. Voy a darte un futuro lleno de esperanza.",
+            hopeNote = "Aun cuando no veas el mapa completo, Dios teje un futuro lleno de esperanza."
+        ),
 
         // Profundidad y Estudio
-        MedalDefinition("scribe", "Escriba", "Escribiste 10 notas personales en tus lecturas", MedalCategory.DEPTH, "✍️", 10),
-        MedalDefinition("rainbow", "Ojo Atento", "Usaste los 4 colores de subrayado con sentido", MedalCategory.DEPTH, "🎨", 4),
-        MedalDefinition("reflective", "Corazón Reflexivo", "Respondiste 15 preguntas de reflexión personal", MedalCategory.DEPTH, "🪞", 15),
-        MedalDefinition("explorer", "Explorador", "Consultaste 10 términos del glosario bíblico", MedalCategory.DEPTH, "🧭", 10),
-        MedalDefinition("quick_mind", "Mente Presente", "Capturaste 5 pensamientos rápidos sin perder el hilo", MedalCategory.DEPTH, "⚡", 5),
-        MedalDefinition("quiz_master", "Oído Atento", "Completaste 5 cuestionarios de comprensión", MedalCategory.DEPTH, "🎯", 5)
+        MedalDefinition(
+            id = "scribe", title = "Escriba", subtitle = "Escribiste 10 notas personales en tus lecturas",
+            category = MedalCategory.DEPTH, emoji = "✍️", targetCount = 10,
+            promiseRef = "Salmos 119:105", promiseBookId = "PSA", promiseChapter = 119, promiseVerse = 105,
+            promiseText = "Tu palabra es una lámpara que me muestra por dónde caminar. Y es una luz en mi camino.",
+            hopeNote = "Guardar la Palabra en tus notas ilumina tus decisiones cuando el camino se vuelve difuso."
+        ),
+        MedalDefinition(
+            id = "rainbow", title = "Ojo Atento", subtitle = "Usaste los 4 colores de subrayado con sentido",
+            category = MedalCategory.DEPTH, emoji = "🎨", targetCount = 4,
+            promiseRef = "Salmos 37:4", promiseBookId = "PSA", promiseChapter = 37, promiseVerse = 4,
+            promiseText = "Encuentra tu felicidad en el Señor, y él te dará lo que más deseas.",
+            hopeNote = "Mientras más conoces el corazón de Dios, más alinea Él tus anhelos con Su bien."
+        ),
+        MedalDefinition(
+            id = "reflective", title = "Corazón Reflexivo", subtitle = "Respondiste 15 preguntas de reflexión personal",
+            category = MedalCategory.DEPTH, emoji = "🪞", targetCount = 15,
+            promiseRef = "Juan 14:27", promiseBookId = "JHN", promiseChapter = 14, promiseVerse = 27,
+            promiseText = "“Yo les dejo paz; les estoy dando mi paz. La paz que yo les doy no se asemeja a ninguna cosa que ofrezca el mundo. Así que no estén preocupados, ni tengan miedo”.",
+            hopeNote = "Detenerte a reflexionar abre espacio para la paz serena que solo Jesús regala."
+        ),
+        MedalDefinition(
+            id = "explorer", title = "Explorador", subtitle = "Consultaste 10 términos del glosario bíblico",
+            category = MedalCategory.DEPTH, emoji = "🧭", targetCount = 10,
+            promiseRef = "Proverbios 3:5", promiseBookId = "PRO", promiseChapter = 3, promiseVerse = 5,
+            promiseText = "Pon tu confianza totalmente en el Señor, y no te fíes de lo que crees saber.",
+            hopeNote = "Buscar entender mejor las Escrituras nos enseña a descansar en la sabiduría de Dios."
+        ),
+        MedalDefinition(
+            id = "quick_mind", title = "Mente Presente", subtitle = "Capturaste 5 pensamientos rápidos sin perder el hilo",
+            category = MedalCategory.DEPTH, emoji = "⚡", targetCount = 5,
+            promiseRef = "Filipenses 4:6", promiseBookId = "PHP", promiseChapter = 4, promiseVerse = 6,
+            promiseText = "No se preocupen por nada, sino oren a Dios por todas las cosas, y explíquenle lo que necesitan, y agradézcanle por todo lo que ha hecho.",
+            hopeNote = "Soltar tus pensamientos delante de Dios calma la mente inquieta y trae descanso."
+        ),
+        MedalDefinition(
+            id = "quiz_master", title = "Oído Atento", subtitle = "Completaste 5 cuestionarios de comprensión",
+            category = MedalCategory.DEPTH, emoji = "🎯", targetCount = 5,
+            promiseRef = "Romanos 8:28", promiseBookId = "ROM", promiseChapter = 8, promiseVerse = 28,
+            promiseText = "Sabemos que en todas las cosas Dios obra para el bien de los que le aman, aquellos a quienes él ha llamado para formar parte de su plan.",
+            hopeNote = "Ningún detalle de tu historia se desperdicia en las manos amorosas de Dios."
+        ),
+        MedalDefinition(
+            id = "ot_explorer", title = "Raíces Antiguas", subtitle = "Exploraste y marcaste al menos 1 lectura o versículo del Antiguo Testamento",
+            category = MedalCategory.DEPTH, emoji = "📜", targetCount = 1,
+            promiseRef = "Isaías 41:10", promiseBookId = "ISA", promiseChapter = 41, promiseVerse = 10,
+            promiseText = "¡No tengan miedo, porque yo estoy con ustedes! No tengan miedo, porque yo, su Dios, los haré fuertes, y ciertamente los ayudaré. Los sostendré con mi victoriosa mano derecha.",
+            hopeNote = "El mismo Dios fiel de las promesas antiguas te sostiene hoy con Su mano fuerte."
+        ),
+        MedalDefinition(
+            id = "full_bible", title = "Toda la Escritura", subtitle = "Exploraste libros adicionales fuera de las 4 etapas del plan",
+            category = MedalCategory.DEPTH, emoji = "🌍", targetCount = 3,
+            promiseRef = "Josué 1:9", promiseBookId = "JOS", promiseChapter = 1, promiseVerse = 9,
+            promiseText = "No te olvides lo que te dije: ¡Sé fuerte! ¡Sé valiente! ¡No tengas miedo! ¡No te desanimes! Porque el Señor tu Dios estará contigo dondequiera que vayas.",
+            hopeNote = "Dondequiera que camines, la promesa de Su presencia constante camina contigo."
+        )
     )
 }

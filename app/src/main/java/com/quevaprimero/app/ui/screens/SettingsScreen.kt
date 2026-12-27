@@ -10,18 +10,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,8 +41,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -60,9 +73,12 @@ fun SettingsScreen(
     onWeeklyGoalChange: (Int) -> Unit,
     onReminderChange: (Boolean, Int, Int) -> Unit,
     onExportMarkdown: () -> Unit,
+    onShareMarkdown: () -> Unit,
     onExportJsonBackup: () -> Unit,
     onImportJsonBackup: () -> Unit
 ) {
+    var showTimePicker by remember { mutableStateOf(false) }
+
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -72,6 +88,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 title = { Text("Ajustes y Respaldo") },
@@ -87,11 +104,12 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .padding(padding),
+                .padding(padding)
+                .navigationBarsPadding(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Google Drive Auto Backup + Manual Export/Import
+            // Google Drive Auto Backup + Manual Export/Import + Direct Share
             item {
                 SectionCard("Respaldo y Exportación (100% tuyo)") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -110,16 +128,30 @@ fun SettingsScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    Button(
-                        onClick = onExportMarkdown,
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Download, contentDescription = null)
-                        Text("  Exportar Cuaderno en Markdown (.md)")
+                        Button(
+                            onClick = onExportMarkdown,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null)
+                            Text(" Guardar .md", style = MaterialTheme.typography.labelMedium)
+                        }
+                        OutlinedButton(
+                            onClick = onShareMarkdown,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null)
+                            Text(" Enviar .md", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -209,12 +241,12 @@ fun SettingsScreen(
                 }
             }
 
-            // Local Daily Reminder
+            // Local Daily Reminder with native Material 3 TimePicker + Boot Persistence
             item {
                 SectionCard("Recordatorio Diario Local") {
                     SettingSwitch(
                         "Recordatorio diario (${String.format("%02d:%02d", prefs.reminderHour, prefs.reminderMinute)})",
-                        "Notificación local sin consumir datos ni batería",
+                        "Notificación local offline que se mantiene activa incluso al reiniciar el teléfono",
                         prefs.reminderEnabled
                     ) { enabled ->
                         if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -224,19 +256,13 @@ fun SettingsScreen(
                         }
                     }
                     if (prefs.reminderEnabled) {
-                        Text("Elige la hora preferida:", style = MaterialTheme.typography.labelSmall)
-                        Row(
+                        OutlinedButton(
+                            onClick = { showTimePicker = true },
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            listOf(6 to 30, 7 to 30, 8 to 30, 21 to 0).forEach { (h, m) ->
-                                FilterChip(
-                                    selected = prefs.reminderHour == h && prefs.reminderMinute == m,
-                                    onClick = { onReminderChange(true, h, m) },
-                                    label = { Text(String.format("%02d:%02d", h, m), style = MaterialTheme.typography.labelSmall) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                            Icon(Icons.Default.AccessTime, contentDescription = null)
+                            Text("  Cambiar hora (${String.format("%02d:%02d", prefs.reminderHour, prefs.reminderMinute)})")
                         }
                     }
                 }
@@ -250,7 +276,7 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "App nativa 100% offline para recorrer el plan 'Empezar por Jesús' (1–3 Juan, Evangelio de Juan, Marcos, Mateo, Lucas y Hechos).",
+                        "App nativa 100% offline con la Biblia completa (66 libros, 31,086 versículos) y el plan guiado 'Empezar por Jesús'.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -272,6 +298,28 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showTimePicker) {
+        val pickerState = rememberTimePickerState(
+            initialHour = prefs.reminderHour,
+            initialMinute = prefs.reminderMinute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Elegir hora del recordatorio") },
+            text = { TimePicker(state = pickerState) },
+            confirmButton = {
+                Button(onClick = {
+                    onReminderChange(true, pickerState.hour, pickerState.minute)
+                    showTimePicker = false
+                }) { Text("Guardar hora") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Cancelar") }
+            }
+        )
     }
 }
 
