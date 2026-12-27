@@ -261,6 +261,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             BibleAssetLoader.ensureSeeded(app, app.database)
+            repo.prefs.ensurePaginationDecoupledOnce()
             val snap = repo.prefs.getSnapshot()
             val today = LocalDate.now().toEpochDay()
             val comeback = repo.prefs.recordAppOpen(today)

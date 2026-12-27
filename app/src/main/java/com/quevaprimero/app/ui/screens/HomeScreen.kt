@@ -512,7 +512,7 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Text(
-                                "Negro puro AMOLED, toque de página y cero animaciones",
+                                "Fondo negro puro AMOLED y cero animaciones para cuidar tu batería",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

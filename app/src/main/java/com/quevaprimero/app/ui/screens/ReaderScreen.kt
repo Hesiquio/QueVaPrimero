@@ -1121,8 +1121,8 @@ fun ReaderScreen(
 
                 HorizontalDivider()
 
-                SheetSwitchRow("Modo Libro (ahorro batería)", "AMOLED negro puro + paginación + sin animaciones", prefs.kindleModeEnabled, onToggleKindle)
-                SheetSwitchRow("Paginación por toque", "Toca bordes izquierdo/derecho para pasar de página", prefs.tapToPaginate, onToggleTapPaginate)
+                SheetSwitchRow("Modo Libro (ahorro batería)", "Fondo negro puro AMOLED y sin animaciones", prefs.kindleModeEnabled, onToggleKindle)
+                SheetSwitchRow("Paginación por toque (opcional)", "Cambia el scroll por páginas tocando los bordes", prefs.tapToPaginate, onToggleTapPaginate)
                 SheetSwitchRow("Modo inmersivo", "Oculta barra de notificaciones mientras lees", prefs.immersiveReader, onToggleImmersive)
                 SheetSwitchRow("Regla de enfoque", "Atenúa versículos vecinos para no perder la línea", prefs.adhdFocusMode, onToggleAdhdFocus)
                 SheetSwitchRow("Micro-lecturas (2–4 min)", "Divide capítulos largos en bloques cortos", prefs.microBlocksEnabled, onToggleMicroBlocks)

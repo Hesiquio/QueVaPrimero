@@ -195,7 +195,7 @@ fun OnboardingScreen(
                     OnboardingToggleCard(
                         icon = Icons.Default.BatteryChargingFull,
                         title = "Iniciar en Modo Libro (Ahorro)",
-                        subtitle = "Negro puro AMOLED, paginación por toque y cero animaciones para ahorrar batería.",
+                        subtitle = "Fondo negro puro AMOLED y cero animaciones para cuidar tu vista y batería.",
                         checked = kindleDefault,
                         onCheckedChange = { kindleDefault = it }
                     )

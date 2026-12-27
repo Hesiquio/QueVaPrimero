@@ -149,7 +149,6 @@ class UserPreferencesRepository(private val context: Context) {
             p[Keys.KINDLE_MODE] = kindleDefault
             if (kindleDefault) {
                 p[Keys.READER_THEME] = ReaderThemeMode.AMOLED_KINDLE.key
-                p[Keys.TAP_TO_PAGINATE] = true
                 p[Keys.DISABLE_ANIMATIONS] = true
             }
             p[Keys.CALM_PAUSE] = calmPause
@@ -158,6 +157,20 @@ class UserPreferencesRepository(private val context: Context) {
             p[Keys.REMINDER_HOUR] = reminderHour
             p[Keys.REMINDER_MINUTE] = reminderMinute
         }
+    }
+
+    /**
+     * One-time upgrade migration (v1.4.2): older versions auto-enabled tapToPaginate when
+     * Modo Libro was toggled. Reset it once so both light and dark modes share the same
+     * smooth scroll by default; users can still enable tap-to-paginate independently in TT.
+     */
+    suspend fun ensurePaginationDecoupledOnce() {
+        val migPrefs = context.getSharedPreferences("qvp_prefs_migrations", Context.MODE_PRIVATE)
+        if (migPrefs.getBoolean("decoupled_pagination_v142", false)) return
+        context.dataStore.edit { p ->
+            p[Keys.TAP_TO_PAGINATE] = false
+        }
+        migPrefs.edit().putBoolean("decoupled_pagination_v142", true).apply()
     }
 
     suspend fun updateLastPosition(bookId: String, chapter: Int, unitIndex: Int, verseNumber: Int) {
@@ -177,14 +190,12 @@ class UserPreferencesRepository(private val context: Context) {
                 if (!current.isKindleBatterySaver) {
                     p[Keys.READER_THEME] = ReaderThemeMode.AMOLED_KINDLE.key
                 }
-                p[Keys.TAP_TO_PAGINATE] = true
                 p[Keys.DISABLE_ANIMATIONS] = true
             } else {
                 val current = ReaderThemeMode.fromKey(p[Keys.READER_THEME])
                 if (current.isKindleBatterySaver) {
                     p[Keys.READER_THEME] = ReaderThemeMode.LIGHT.key
                 }
-                p[Keys.TAP_TO_PAGINATE] = false
                 p[Keys.DISABLE_ANIMATIONS] = false
                 p[Keys.IMMERSIVE_READER] = false
                 p[Keys.READER_BRIGHTNESS] = -1f

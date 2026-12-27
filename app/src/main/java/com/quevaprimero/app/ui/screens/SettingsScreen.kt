@@ -250,7 +250,7 @@ fun SettingsScreen(
                 SectionCard("Modo Libro y Ahorro de Batería") {
                     SettingSwitch(
                         "Modo Libro (ahorro máximo)",
-                        "Fondo negro puro AMOLED, paginación por toque y sin animaciones",
+                        "Fondo negro puro AMOLED y sin animaciones (mismo scroll cómodo)",
                         prefs.kindleModeEnabled,
                         onToggleKindle
                     )
