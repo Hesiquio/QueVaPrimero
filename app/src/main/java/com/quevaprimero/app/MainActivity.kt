@@ -1,8 +1,10 @@
 package com.quevaprimero.app
 
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -41,6 +43,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -97,7 +100,25 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val prefs by viewModel.preferences.collectAsState()
-            QueVaPrimeroTheme(darkTheme = prefs.kindleModeEnabled && prefs.readerTheme.key == "AMOLED_KINDLE") {
+            val isAmoledDark = prefs.kindleModeEnabled && prefs.readerTheme.key == "AMOLED_KINDLE"
+
+            DisposableEffect(isAmoledDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isAmoledDark) {
+                        SystemBarStyle.dark(AndroidColor.BLACK)
+                    } else {
+                        SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (isAmoledDark) {
+                        SystemBarStyle.dark(AndroidColor.BLACK)
+                    } else {
+                        SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    }
+                )
+                onDispose {}
+            }
+
+            QueVaPrimeroTheme(darkTheme = isAmoledDark) {
                 QueVaPrimeroRoot(
                     viewModel = viewModel,
                     openContinueDirectly = openContinueDirectly.value,

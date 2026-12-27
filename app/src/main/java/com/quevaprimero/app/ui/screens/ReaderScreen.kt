@@ -24,11 +24,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -171,8 +174,24 @@ fun ReaderScreen(
     }
     val book = remember(state.bookId) { StudyPlanCatalog.getBook(state.bookId) }
 
+    var selectedVerse by remember(state.bookId, state.chapter, state.unitIndex) {
+        mutableStateOf<VerseEntity?>(null)
+    }
+    var focusedVerseNumber by remember(state.bookId, state.chapter, state.unitIndex, state.targetVerse) {
+        mutableStateOf<Int?>(state.targetVerse ?: state.visibleVerses.firstOrNull()?.verse)
+    }
+    var showAppearanceSheet by remember { mutableStateOf(false) }
+    var showNoteDialogFor by remember { mutableStateOf<VerseEntity?>(null) }
+    var exegesisVerse by remember { mutableStateOf<VerseEntity?>(null) }
+    var showQuickThoughtDialog by remember { mutableStateOf(false) }
+    var activeGlossaryTerm by remember { mutableStateOf<GlossaryTerm?>(null) }
+    var showTtsControls by remember { mutableStateOf(false) }
+    var chromeVisible by remember { mutableStateOf(true) }
+
+    val shouldHideBars = prefs.immersiveReader && !showAppearanceSheet && exegesisVerse == null
+
     // Apply dedicated reader brightness & immersive Kindle fullscreen cleanly
-    DisposableEffect(activity, prefs.readerBrightness, prefs.immersiveReader) {
+    DisposableEffect(activity, prefs.readerBrightness, shouldHideBars) {
         val window = activity?.window
         val prevBrightness = window?.attributes?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         if (window != null) {
@@ -182,7 +201,7 @@ fun ReaderScreen(
                 window.attributes = lp
             }
             val controller = WindowCompat.getInsetsController(window, window.decorView)
-            if (prefs.immersiveReader) {
+            if (shouldHideBars) {
                 controller.systemBarsBehavior =
                     WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -200,20 +219,6 @@ fun ReaderScreen(
             }
         }
     }
-
-    var selectedVerse by remember(state.bookId, state.chapter, state.unitIndex) {
-        mutableStateOf<VerseEntity?>(null)
-    }
-    var focusedVerseNumber by remember(state.bookId, state.chapter, state.unitIndex, state.targetVerse) {
-        mutableStateOf<Int?>(state.targetVerse ?: state.visibleVerses.firstOrNull()?.verse)
-    }
-    var showAppearanceSheet by remember { mutableStateOf(false) }
-    var showNoteDialogFor by remember { mutableStateOf<VerseEntity?>(null) }
-    var exegesisVerse by remember { mutableStateOf<VerseEntity?>(null) }
-    var showQuickThoughtDialog by remember { mutableStateOf(false) }
-    var activeGlossaryTerm by remember { mutableStateOf<GlossaryTerm?>(null) }
-    var showTtsControls by remember { mutableStateOf(false) }
-    var chromeVisible by remember { mutableStateOf(true) }
 
     // Sync focused verse with active TTS utterance
     LaunchedEffect(ttsState.currentVerseNumber) {
@@ -263,9 +268,9 @@ fun ReaderScreen(
 
     Scaffold(
         containerColor = palette.background,
-        contentWindowInsets = if (prefs.immersiveReader) WindowInsets(0) else WindowInsets.safeDrawing,
+        contentWindowInsets = if (shouldHideBars) WindowInsets(0) else WindowInsets.safeDrawing,
         topBar = {
-            if (!prefs.immersiveReader || chromeVisible) {
+            if (!shouldHideBars || chromeVisible) {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = palette.surface,
@@ -329,7 +334,10 @@ fun ReaderScreen(
             Column(
                 modifier = Modifier
                     .background(palette.surface)
-                    .then(if (!prefs.immersiveReader) Modifier.navigationBarsPadding() else Modifier)
+                    .then(
+                        if (!shouldHideBars) Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                        else Modifier
+                    )
             ) {
                 // Offline synchronized TTS audio bar
                 if (showTtsControls || ttsState.isPlaying) {
@@ -773,15 +781,23 @@ fun ReaderScreen(
 
     // Appearance, Modo Kindle & ADHD Focus Bottom Sheet
     if (showAppearanceSheet) {
-        ModalBottomSheet(onDismissRequest = { showAppearanceSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showAppearanceSheet = false },
+            contentWindowInsets = { WindowInsets(0) }
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                    .imePadding()
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 Text("Lectura, Modo Kindle y Enfoque", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
                 // Theme selector (Día, Sepia, Kindle AMOLED, Kindle Papel)
@@ -860,6 +876,7 @@ fun ReaderScreen(
                 SheetSwitchRow("Desactivar animaciones", "Menor consumo energético y cero distracciones", prefs.disableAnimations, onToggleDisableAnimations)
 
                 Spacer(modifier = Modifier.height(24.dp))
+                }
             }
         }
     }

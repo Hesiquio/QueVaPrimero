@@ -151,7 +151,6 @@ class UserPreferencesRepository(private val context: Context) {
                 p[Keys.READER_THEME] = ReaderThemeMode.AMOLED_KINDLE.key
                 p[Keys.TAP_TO_PAGINATE] = true
                 p[Keys.DISABLE_ANIMATIONS] = true
-                p[Keys.IMMERSIVE_READER] = true
             }
             p[Keys.CALM_PAUSE] = calmPause
             p[Keys.WEEKLY_GOAL_DAYS] = weeklyGoal.coerceIn(1, 7)
@@ -180,7 +179,6 @@ class UserPreferencesRepository(private val context: Context) {
                 }
                 p[Keys.TAP_TO_PAGINATE] = true
                 p[Keys.DISABLE_ANIMATIONS] = true
-                p[Keys.IMMERSIVE_READER] = true
             } else {
                 val current = ReaderThemeMode.fromKey(p[Keys.READER_THEME])
                 if (current.isKindleBatterySaver) {
