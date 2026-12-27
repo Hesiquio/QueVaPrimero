@@ -172,7 +172,7 @@ fun OnboardingScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Pensada para cerebros inquietos o TDAH: cero culpa, lecturas cortas y ahorro real de batería.",
+                        text = "Diseñada para personas que deseamos poner a Dios primero: cero culpa, lecturas breves y ahorro real de batería.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -181,20 +181,20 @@ fun OnboardingScreen(
                     OnboardingToggleCard(
                         icon = Icons.Default.Psychology,
                         title = "Micro-lecturas (2–4 min)",
-                        subtitle = "Divide capítulos largos en bloques digeribles con tiempo estimado.",
+                        subtitle = "Divide capítulos largos en bloques breves con tiempo estimado.",
                         checked = microBlocks,
                         onCheckedChange = { microBlocks = it }
                     )
                     OnboardingToggleCard(
                         icon = Icons.Default.Spa,
-                        title = "Modo Enfoque TDAH",
+                        title = "Modo Enfoque",
                         subtitle = "Atenúa versículos vecinos para no perder el renglón + botón de pensamiento rápido.",
                         checked = adhdFocus,
                         onCheckedChange = { adhdFocus = it }
                     )
                     OnboardingToggleCard(
                         icon = Icons.Default.BatteryChargingFull,
-                        title = "Iniciar en Modo Kindle",
+                        title = "Iniciar en Modo Libro (Ahorro)",
                         subtitle = "Negro puro AMOLED, paginación por toque y cero animaciones para ahorrar batería.",
                         checked = kindleDefault,
                         onCheckedChange = { kindleDefault = it }

@@ -25,17 +25,39 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Configure release signing keystore
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > quevaprimero-release.jks
+          cat <<EOF > release-signing.properties
+          storeFile=quevaprimero-release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+
       - name: Run unit tests & build Release APK
         run: ./gradlew test assembleRelease
+
+      - name: Prepare versioned APK filename
+        run: |
+          mkdir -p build-release-out
+          TAG_NAME="${GITHUB_REF_NAME:-local}"
+          cp app/build/outputs/apk/release/app-release.apk "build-release-out/QueVaPrimero-${TAG_NAME}-release.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: QueVaPrimero-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: build-release-out/*.apk
 
-      - name: Attach APK to GitHub Release (on tag)
+      - name: Attach signed APK to GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/app-release.apk
+          files: build-release-out/*.apk

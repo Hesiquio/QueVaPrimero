@@ -308,12 +308,12 @@ fun ReaderScreen(
                         IconButton(onClick = { onToggleKindle(!prefs.kindleModeEnabled) }) {
                             Icon(
                                 Icons.Default.BatteryChargingFull,
-                                contentDescription = "Modo Kindle ahorro batería",
+                                contentDescription = "Modo Libro ahorro de batería",
                                 tint = if (prefs.kindleModeEnabled) palette.accent else palette.textPrimary
                             )
                         }
                         IconButton(onClick = { showAppearanceSheet = true }) {
-                            Icon(Icons.Default.FormatSize, contentDescription = "Tipografía, Kindle y Enfoque")
+                            Icon(Icons.Default.FormatSize, contentDescription = "Tipografía, Modo Libro y Enfoque")
                         }
                     }
                 )
@@ -798,9 +798,9 @@ fun ReaderScreen(
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                Text("Lectura, Modo Kindle y Enfoque", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Lectura, Modo Libro y Enfoque", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                // Theme selector (Día, Sepia, Kindle AMOLED, Kindle Papel)
+                // Theme selector (Día, Sepia, AMOLED Ahorro, Papel E-Ink)
                 Text("Tema de lectura", style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -847,7 +847,7 @@ fun ReaderScreen(
                     valueRange = 1.3f..2.1f
                 )
 
-                // Dedicated in-reader brightness slider (Kindle battery saver)
+                // Dedicated in-reader brightness slider
                 val brightnessLabel = if (prefs.readerBrightness < 0f) "Brillo del sistema"
                 else "Brillo solo en lector: ${(prefs.readerBrightness * 100).toInt()}%"
                 Row(
@@ -868,10 +868,10 @@ fun ReaderScreen(
 
                 HorizontalDivider()
 
-                SheetSwitchRow("Modo Kindle (ahorro batería)", "AMOLED negro puro + paginación + sin animaciones", prefs.kindleModeEnabled, onToggleKindle)
-                SheetSwitchRow("Paginación por toque", "Toca bordes izquierdo/derecho como en un Kindle", prefs.tapToPaginate, onToggleTapPaginate)
+                SheetSwitchRow("Modo Libro (ahorro batería)", "AMOLED negro puro + paginación + sin animaciones", prefs.kindleModeEnabled, onToggleKindle)
+                SheetSwitchRow("Paginación por toque", "Toca bordes izquierdo/derecho para pasar de página", prefs.tapToPaginate, onToggleTapPaginate)
                 SheetSwitchRow("Modo inmersivo", "Oculta barra de notificaciones mientras lees", prefs.immersiveReader, onToggleImmersive)
-                SheetSwitchRow("Regla de enfoque TDAH", "Atenúa versículos vecinos para no perder la línea", prefs.adhdFocusMode, onToggleAdhdFocus)
+                SheetSwitchRow("Regla de enfoque", "Atenúa versículos vecinos para no perder la línea", prefs.adhdFocusMode, onToggleAdhdFocus)
                 SheetSwitchRow("Micro-lecturas (2–4 min)", "Divide capítulos largos en bloques cortos", prefs.microBlocksEnabled, onToggleMicroBlocks)
                 SheetSwitchRow("Desactivar animaciones", "Menor consumo energético y cero distracciones", prefs.disableAnimations, onToggleDisableAnimations)
 

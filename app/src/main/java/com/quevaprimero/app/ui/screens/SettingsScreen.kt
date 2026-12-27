@@ -22,8 +22,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
@@ -32,7 +36,9 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
@@ -40,6 +46,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -69,6 +76,7 @@ import com.quevaprimero.app.BuildConfig
 import com.quevaprimero.app.data.prefs.ReaderFontOption
 import com.quevaprimero.app.data.prefs.ReaderThemeMode
 import com.quevaprimero.app.data.prefs.UserPreferences
+import com.quevaprimero.app.data.update.AppUpdateInfo
 
 private const val MERCADO_PAGO_URL = "https://link.mercadopago.com.mx/cafedehesiquio"
 private const val PAYPAL_URL = "https://www.paypal.com/paypalme/hesiquiozarate"
@@ -80,6 +88,10 @@ fun SettingsScreen(
     prefs: UserPreferences,
     installedPacksCount: Int,
     activeTranslationLabel: String,
+    availableUpdate: AppUpdateInfo?,
+    isCheckingUpdate: Boolean,
+    onCheckUpdates: () -> Unit,
+    onOpenUpdateDialog: () -> Unit,
     onBack: () -> Unit,
     onOpenStudyPacks: () -> Unit,
     onToast: (String) -> Unit,
@@ -98,6 +110,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showTimePicker by remember { mutableStateOf(false) }
+    var showCreditsDialog by remember { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -218,12 +231,12 @@ fun SettingsScreen(
                 }
             }
 
-            // Modo Kindle & Reading Defaults
+            // Modo Libro & Reading Defaults
             item {
-                SectionCard("Modo Kindle y Ahorro de Batería") {
+                SectionCard("Modo Libro y Ahorro de Batería") {
                     SettingSwitch(
-                        "Modo Kindle (ahorro máximo)",
-                        "Fondo negro puro AMOLED, paginación por toque, inmersivo y sin animaciones",
+                        "Modo Libro (ahorro máximo)",
+                        "Fondo negro puro AMOLED, paginación por toque y sin animaciones",
                         prefs.kindleModeEnabled,
                         onToggleKindle
                     )
@@ -252,9 +265,9 @@ fun SettingsScreen(
                 }
             }
 
-            // ADHD Focus & Gentle Rhythm
+            // Focus & Gentle Rhythm
             item {
-                SectionCard("Enfoque TDAH y Ritmo sin Culpa") {
+                SectionCard("Enfoque y Ritmo sin Culpa") {
                     SettingSwitch(
                         "Micro-lecturas (2–4 min)",
                         "Divide capítulos largos en partes cortas",
@@ -435,36 +448,154 @@ fun SettingsScreen(
                 }
             }
 
-            // VBL Legal Attribution & About QueVaPrimero
+            // About QueVaPrimero, Updates & Full Legal Credits
             item {
-                SectionCard("Acerca de QueVaPrimero y Créditos Bíblicos") {
+                SectionCard("Acerca de QueVaPrimero y Créditos") {
                     Text(
                         "QueVaPrimero v${BuildConfig.VERSION_NAME} · Dios antes que todo",
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "App nativa 100% offline con la Biblia completa (66 libros, 31,086 versículos) y el plan guiado 'Empezar por Jesús'.",
+                        "App nativa 100% offline, diseñada para personas que deseamos poner a Dios primero, con la Biblia completa (66 libros, 31,086 versículos) y el plan guiado 'Empezar por Jesús'.",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    if (availableUpdate != null) {
+                        Button(
+                            onClick = onOpenUpdateDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("✨ Descargar v${availableUpdate.latestVersion}")
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onCheckUpdates,
+                            enabled = !isCheckingUpdate,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (isCheckingUpdate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Buscando actualizaciones...")
+                            } else {
+                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Buscar actualizaciones")
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showCreditsDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Info, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Ver créditos y licencias completas")
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        "Créditos de la traducción bíblica (CC BY-SA 4.0):",
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    Text(
-                        "Versión Biblia Libre (VBL / Spanish Free Bible Version). Copyright © 2018–2020 Free Bible Ministry, Inc. Traducción: Dr. Jonathan Gallagher y Shelly Barrios de Ávila. Fuente: ebible.org/details.php?id=spavbl. Distribuida bajo licencia Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "Tipografías open-source incluidas: Lexend, Atkinson Hyperlegible y Literata (SIL Open Font License).",
-                        style = MaterialTheme.typography.bodySmall,
+                        "Versión Biblia Libre (VBL) · CC BY-SA 4.0 · Paquetes opcionales de Dominio Público y CC BY 4.0 · Tipografías SIL OFL 1.1.",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
+    }
+
+    if (showCreditsDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreditsDialog = false },
+            title = { Text("Créditos y Licencias") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Versión Biblia Libre (VBL / Spanish Free Bible Version)",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        "Copyright © 2018–2020 Free Bible Ministry, Inc. Traducción: Dr. Jonathan Gallagher y Shelly Barrios de Ávila. Fuente: ebible.org/details.php?id=spavbl. Licencia: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0 — creativecommons.org/licenses/by-sa/4.0/).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        "Griego Koiné del Nuevo Testamento (SBLGNT)",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        "Copyright © 2010 Society of Biblical Literature y Logos Bible Software. Distribuido bajo licencia Creative Commons Attribution 4.0 International (CC BY 4.0).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        "Léxicos Breves Strong (TBESH / TBESG)",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        "STEPBible.org / Tyndale House, Cambridge. Distribuido bajo licencia Creative Commons Attribution 4.0 International (CC BY 4.0).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        "Referencias Cruzadas Bíblicas",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        "OpenBible.info / Free Use Bible API (bible.helloao.org). Distribuido bajo licencia Creative Commons Attribution 4.0 International (CC BY 4.0).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        "Paquetes de Dominio Público (descarga opcional)",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        "Reina-Valera 1909 (spa_r09), Biblia en Español Sencillo (spa_bes), Biblia Libre para el Mundo (spa_blm), Hebreo Original Westminster Leningrad Codex (hbo_wlc) y BSB Interlinear (bsb-interlinear).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        "Tipografías open-source incluidas",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        "Lexend, Atkinson Hyperlegible y Literata bajo licencia SIL Open Font License 1.1 (OFL-1.1).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        "Aviso: QueVaPrimero es una aplicación gratuita de lectura y estudio bíblico; no sustituye orientación pastoral, médica ni profesional.",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showCreditsDialog = false }) { Text("Cerrar") }
+            }
+        )
     }
 
     if (showTimePicker) {

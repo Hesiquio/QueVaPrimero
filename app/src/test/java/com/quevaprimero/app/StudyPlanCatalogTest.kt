@@ -9,7 +9,9 @@ import com.quevaprimero.app.data.study.SermonPoint
 import com.quevaprimero.app.data.study.SpanishOriginalLexicon
 import com.quevaprimero.app.data.study.StudyExporter
 import com.quevaprimero.app.data.study.StudyJsonCodec
+import com.quevaprimero.app.data.update.UpdateChecker
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -151,5 +153,15 @@ class StudyPlanCatalogTest {
         assertTrue("luz" in ids)
         assertTrue("gracia" in ids)
         assertTrue("vida_eterna" in ids)
+    }
+
+    @Test
+    fun updateCheckerComparesSemanticVersionsCorrectly() {
+        assertTrue(UpdateChecker.isNewerVersion("v1.3.1", "1.3.0"))
+        assertTrue(UpdateChecker.isNewerVersion("v2.0.0", "1.3.0"))
+        assertTrue(UpdateChecker.isNewerVersion("1.10.0", "1.9.9"))
+        assertFalse(UpdateChecker.isNewerVersion("v1.3.0", "1.3.0"))
+        assertFalse(UpdateChecker.isNewerVersion("v1.2.2", "1.3.0"))
+        assertFalse(UpdateChecker.isNewerVersion("v0.9.9", "1.3.0"))
     }
 }

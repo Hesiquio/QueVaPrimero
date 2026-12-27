@@ -2,6 +2,7 @@ package com.quevaprimero.app
 
 import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Book
@@ -188,9 +191,12 @@ private fun QueVaPrimeroRoot(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchScope by viewModel.searchScope.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
+    val availableUpdate by viewModel.availableUpdate.collectAsState()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var newlyUnlockedMedal by remember { mutableStateOf<MedalDefinition?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     val dateTag = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
 
@@ -322,6 +328,8 @@ private fun QueVaPrimeroRoot(
                     unlockedMedalCount = unlockedMedals.size,
                     studiesCount = studies.size,
                     isComeback = isComeback,
+                    availableUpdate = availableUpdate,
+                    onOpenUpdateDialog = { showUpdateDialog = true },
                     onContinueReading = { b, c, u, v ->
                         viewModel.openReading(b, c, u, targetVerse = v)
                         navController.navigate(Routes.READER)
@@ -482,6 +490,10 @@ private fun QueVaPrimeroRoot(
                     prefs = prefs,
                     installedPacksCount = packState.installedIds.size,
                     activeTranslationLabel = activeTranslationShort,
+                    availableUpdate = availableUpdate,
+                    isCheckingUpdate = isCheckingUpdate,
+                    onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
+                    onOpenUpdateDialog = { showUpdateDialog = true },
                     onBack = { navController.popBackStack() },
                     onOpenStudyPacks = { navController.navigate(Routes.PACKS) },
                     onToast = viewModel::showToast,
@@ -651,6 +663,69 @@ private fun QueVaPrimeroRoot(
                     viewModel.openReading(b, c, 0, targetVerse = v)
                     navController.navigate(Routes.READER)
                 }) { Text("Leer capítulo") }
+            }
+        )
+    }
+
+    // In-App Update Dialog (links directly to signed GitHub Release APK)
+    if (showUpdateDialog && availableUpdate != null) {
+        val update = availableUpdate!!
+        AlertDialog(
+            onDismissRequest = { showUpdateDialog = false },
+            title = { Text("✨ Nueva versión v${update.latestVersion}") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        update.releaseTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Versión instalada: v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (update.releaseNotes.isNotBlank()) {
+                        Text(
+                            update.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Text(
+                        "Al instalar el APK encima de tu app actual, conservas todos tus resaltados, notas, estudios y medallas.",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releasePageUrl)))
+                            }.onFailure {
+                                viewModel.showToast("No se pudo abrir la página de GitHub")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Ver novedades en GitHub", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showUpdateDialog = false
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.directApkUrl)))
+                    }.onFailure {
+                        viewModel.showToast("No se pudo iniciar la descarga del APK")
+                    }
+                }) { Text("Descargar APK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUpdateDialog = false }) { Text("Más tarde") }
             }
         )
     }

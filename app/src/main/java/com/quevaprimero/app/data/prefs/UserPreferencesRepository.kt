@@ -19,8 +19,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 enum class ReaderThemeMode(val key: String, val label: String, val description: String) {
     LIGHT("LIGHT", "Día", "Papel cálido de alto confort"),
     SEPIA("SEPIA", "Sepia", "Tono crema suave para leer sin fatiga"),
-    AMOLED_KINDLE("AMOLED_KINDLE", "Kindle AMOLED", "Negro puro #000000: máximo ahorro de batería"),
-    EINK_KINDLE("EINK_KINDLE", "Kindle Papel", "Escala de grises mate estilo tinta electrónica");
+    AMOLED_KINDLE("AMOLED_KINDLE", "AMOLED Ahorro", "Negro puro #000000: máximo ahorro de batería"),
+    EINK_KINDLE("EINK_KINDLE", "Papel E-Ink", "Escala de grises mate estilo tinta electrónica");
 
     val isKindleBatterySaver: Boolean
         get() = this == AMOLED_KINDLE || this == EINK_KINDLE
@@ -32,9 +32,9 @@ enum class ReaderThemeMode(val key: String, val label: String, val description: 
 }
 
 enum class ReaderFontOption(val key: String, val label: String, val hint: String) {
-    LEXEND("LEXEND", "Lexend", "Ideal para TDAH: reduce fatiga y saltos de línea"),
+    LEXEND("LEXEND", "Lexend", "Reduce la fatiga visual y ayuda a mantener el renglón"),
     ATKINSON("ATKINSON", "Atkinson", "Ultra legible: letras claramente diferenciadas"),
-    LITERATA("LITERATA", "Literata", "Estilo libro clásico tipo Kindle"),
+    LITERATA("LITERATA", "Literata", "Estilo libro clásico de lectura cómoda"),
     SYSTEM("SYSTEM", "Sistema", "Fuente predeterminada de Android");
 
     companion object {

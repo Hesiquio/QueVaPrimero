@@ -56,6 +56,7 @@ import com.quevaprimero.app.data.db.ReadingProgressEntity
 import com.quevaprimero.app.data.prefs.UserPreferences
 import com.quevaprimero.app.data.seed.DailyVerseItem
 import com.quevaprimero.app.data.seed.StudyPlanCatalog
+import com.quevaprimero.app.data.update.AppUpdateInfo
 import com.quevaprimero.app.share.VerseImageSharer
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -69,6 +70,8 @@ fun HomeScreen(
     unlockedMedalCount: Int,
     studiesCount: Int,
     isComeback: Boolean,
+    availableUpdate: AppUpdateInfo?,
+    onOpenUpdateDialog: () -> Unit,
     onContinueReading: (String, Int, Int, Int?) -> Unit,
     onShuffleDailyVerse: () -> Unit,
     onCopyToast: (String) -> Unit,
@@ -140,7 +143,39 @@ fun HomeScreen(
             }
         }
 
-        // Comeback ADHD-friendly warm welcome banner
+        // Optional in-app update banner (shown silently only when a newer GitHub Release exists)
+        if (availableUpdate != null) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenUpdateDialog() },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("✨", style = MaterialTheme.typography.headlineSmall)
+                        Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                            Text(
+                                "Nueva versión disponible (v${availableUpdate.latestVersion})",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                "Toca para ver las novedades y descargar la actualización.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Warm guilt-free welcome back banner
         if (isComeback) {
             item {
                 Card(
@@ -391,7 +426,7 @@ fun HomeScreen(
             }
         }
 
-        // Quick Kindle Battery-Saver toggle pill
+        // Quick Battery-Saver toggle pill
         item {
             OutlinedCard(
                 modifier = Modifier
@@ -414,7 +449,7 @@ fun HomeScreen(
                         )
                         Column(modifier = Modifier.padding(start = 10.dp)) {
                             Text(
-                                if (prefs.kindleModeEnabled) "Modo Kindle ACTIVADO (ahorro batería)" else "Activar Modo Kindle",
+                                if (prefs.kindleModeEnabled) "Modo Libro ACTIVADO (ahorro batería)" else "Activar Modo Libro (Ahorro)",
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.bodyMedium
                             )

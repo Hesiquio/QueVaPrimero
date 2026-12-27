@@ -7,7 +7,10 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.quevaprimero.app.BuildConfig
 import com.quevaprimero.app.QueVaPrimeroApp
+import com.quevaprimero.app.data.update.AppUpdateInfo
+import com.quevaprimero.app.data.update.UpdateChecker
 import com.quevaprimero.app.data.db.ActivityDayEntity
 import com.quevaprimero.app.data.db.GlossaryLookupEntity
 import com.quevaprimero.app.data.db.HighlightColor
@@ -241,6 +244,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _newMedalEvents = MutableSharedFlow<MedalDefinition>(extraBufferCapacity = 8)
     val newMedalEvents = _newMedalEvents.asSharedFlow()
 
+    private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
+    val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
+
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
     init {
         viewModelScope.launch {
             dailyVersePool = FullBibleCatalog.loadDailyVerses(app)
@@ -262,7 +271,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             openReading(snap.lastBookId, snap.lastChapter, snap.lastUnitIndex, savePosition = false)
             _isBibleReady.value = true
+
+            // Silent background update check (at most once per 24h; fails quietly when offline)
+            checkForUpdates(manual = false)
         }
+    }
+
+    fun checkForUpdates(manual: Boolean = false) {
+        if (_isCheckingUpdate.value) return
+        val prefs = app.getSharedPreferences("qvp_update_prefs", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val lastCheck = prefs.getLong("last_check_ms", 0L)
+        val twentyFourHoursMs = 24L * 60L * 60L * 1000L
+        if (!manual && (now - lastCheck) < twentyFourHoursMs) {
+            return
+        }
+
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            val result = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+            _isCheckingUpdate.value = false
+            result.onSuccess { info ->
+                prefs.edit().putLong("last_check_ms", System.currentTimeMillis()).apply()
+                _availableUpdate.value = info
+                if (manual) {
+                    if (info != null) {
+                        _toastEvents.tryEmit("✨ Nueva versión v${info.latestVersion} disponible")
+                    } else {
+                        _toastEvents.tryEmit("Ya tienes la última versión (v${BuildConfig.VERSION_NAME}) ✓")
+                    }
+                }
+            }.onFailure {
+                if (manual) {
+                    _toastEvents.tryEmit("Sin conexión para buscar actualizaciones")
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateBanner() {
+        _availableUpdate.value = null
     }
 
     fun shuffleDailyVerse() {
