@@ -76,8 +76,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val packManager = app.packManager
     private val backupManager = app.backupManager
     val tts = app.ttsController
+    val ambientMusic = app.ambientMusic
 
     val packState = packManager.state
+    val musicState = ambientMusic.state
 
     private val _isBibleReady = MutableStateFlow(false)
     val isBibleReady: StateFlow<Boolean> = _isBibleReady.asStateFlow()
@@ -274,6 +276,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             // Silent background update check (at most once per 24h; fails quietly when offline)
             checkForUpdates(manual = false)
+        }
+        viewModelScope.launch {
+            tts.state.collect { ttsUi ->
+                ambientMusic.setDucking(ttsUi.isPlaying)
+            }
         }
     }
 
@@ -715,6 +722,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _toastEvents.tryEmit("No se pudo restaurar: ${res.exceptionOrNull()?.message}")
             }
         }
+    }
+
+    fun downloadMusicTrack(trackId: String) {
+        viewModelScope.launch {
+            val res = ambientMusic.downloadTrack(trackId)
+            if (res.isSuccess) {
+                _toastEvents.tryEmit("Pista descargada y lista offline ✓")
+            } else {
+                _toastEvents.tryEmit(res.exceptionOrNull()?.message ?: "Sin conexión para descargar pista")
+            }
+        }
+    }
+
+    fun downloadMusicCategory(category: com.quevaprimero.app.audio.MusicCategory) {
+        viewModelScope.launch {
+            val res = ambientMusic.downloadCategory(category)
+            res.onSuccess { count ->
+                _toastEvents.tryEmit(
+                    if (count > 0) "✓ $count pista(s) de '${category.title}' descargadas offline"
+                    else "Ya tienes todas las pistas de esta categoría ✓"
+                )
+            }.onFailure {
+                _toastEvents.tryEmit("No se pudieron descargar pistas. Revisa tu conexión.")
+            }
+        }
+    }
+
+    fun importLocalMusicUris(uris: List<Uri>) {
+        viewModelScope.launch {
+            val added = ambientMusic.importLocalAudioUris(uris)
+            _toastEvents.tryEmit(
+                if (added > 0) "✓ $added canción(es) agregada(s) a Tu Música"
+                else "No se agregaron canciones nuevas"
+            )
+        }
+    }
+
+    fun importLocalMusicFolder(treeUri: Uri) {
+        viewModelScope.launch {
+            val added = ambientMusic.importLocalFolder(treeUri)
+            _toastEvents.tryEmit(
+                if (added > 0) "✓ $added canción(es) importada(s) de tu carpeta"
+                else "No se encontraron archivos de audio nuevos en esa carpeta"
+            )
+        }
+    }
+
+    fun removeMusicTrack(trackId: String) {
+        ambientMusic.removeDownloadedTrack(trackId)
+        _toastEvents.tryEmit("Descarga eliminada")
+    }
+
+    fun clearMusicDownloads() {
+        ambientMusic.clearDownloadedCache()
+        _toastEvents.tryEmit("Pistas descargadas liberadas")
+    }
+
+    fun removeLocalMusicTrack(trackId: String) {
+        ambientMusic.removeLocalTrack(trackId)
+        _toastEvents.tryEmit("Canción quitada de la lista")
+    }
+
+    fun clearLocalMusicTracks() {
+        ambientMusic.clearLocalTracks()
+        _toastEvents.tryEmit("Lista local vaciada")
     }
 
     private fun emitMedals(medals: List<MedalDefinition>) {

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.quevaprimero.app.audio.AmbientMusicState
 import com.quevaprimero.app.data.db.ActivityDayEntity
 import com.quevaprimero.app.data.db.ReadingProgressEntity
 import com.quevaprimero.app.data.prefs.UserPreferences
@@ -71,7 +72,10 @@ fun HomeScreen(
     studiesCount: Int,
     isComeback: Boolean,
     availableUpdate: AppUpdateInfo?,
+    musicState: AmbientMusicState,
     onOpenUpdateDialog: () -> Unit,
+    onOpenMusicLibrary: () -> Unit,
+    onToggleMusicPlayPause: () -> Unit,
     onContinueReading: (String, Int, Int, Int?) -> Unit,
     onShuffleDailyVerse: () -> Unit,
     onCopyToast: (String) -> Unit,
@@ -421,6 +425,60 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
+                    }
+                }
+            }
+        }
+
+        // Ambiente Musical Devocional (32 pistas offline + tu música local)
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenMusicLibrary() },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Text("🎵", style = MaterialTheme.typography.headlineSmall)
+                        Column(modifier = Modifier.padding(start = 12.dp)) {
+                            Text(
+                                text = if (musicState.currentTrackTitle != null) {
+                                    if (musicState.isPlaying) "Sonando: ${musicState.currentTrackTitle}"
+                                    else "En pausa: ${musicState.currentTrackTitle}"
+                                } else {
+                                    "Ambiente Musical Devocional"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1
+                            )
+                            val readyCount = musicState.downloadedIds.size + musicState.localTracks.size
+                            Text(
+                                text = if (readyCount > 0) {
+                                    "$readyCount pista(s) lista(s) offline · Himnos, Guitarra, Piano o tu música"
+                                } else {
+                                    "32 pistas instrumentales (Himnos, Guitarra, Piano, Lluvia) o tu música"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (musicState.currentTrackId != null) {
+                        TextButton(
+                            onClick = onToggleMusicPlayPause,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(if (musicState.isPlaying) "Pausar" else "Seguir")
+                        }
                     }
                 }
             }

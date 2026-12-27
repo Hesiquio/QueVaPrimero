@@ -50,11 +50,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -135,9 +137,16 @@ fun ReaderScreen(
     state: ReaderScreenState,
     prefs: UserPreferences,
     ttsState: TtsUiState,
+    musicState: com.quevaprimero.app.audio.AmbientMusicState,
     packManager: com.quevaprimero.app.data.packs.StudyPackManager,
     activeTranslationLabel: String,
     onBack: () -> Unit,
+    onOpenMusicLibrary: () -> Unit,
+    onToggleMusicPlayPause: () -> Unit,
+    onMusicNext: () -> Unit,
+    onMusicPrev: () -> Unit,
+    onMusicStop: () -> Unit,
+    onMusicVolumeChange: (Float) -> Unit,
     onSelectUnit: (Int) -> Unit,
     onNextUnit: () -> Unit,
     onPrevUnit: () -> Unit,
@@ -190,6 +199,7 @@ fun ReaderScreen(
     var showQuickThoughtDialog by remember { mutableStateOf(false) }
     var activeGlossaryTerm by remember { mutableStateOf<GlossaryTerm?>(null) }
     var showTtsControls by remember { mutableStateOf(false) }
+    var showMusicControls by remember { mutableStateOf(false) }
     var chromeVisible by remember { mutableStateOf(true) }
 
     val shouldHideBars = prefs.immersiveReader && !showAppearanceSheet && exegesisVerse == null
@@ -344,6 +354,19 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = {
+                            if (musicState.currentTrackId != null) {
+                                showMusicControls = !showMusicControls
+                            } else {
+                                onOpenMusicLibrary()
+                            }
+                        }) {
+                            Icon(
+                                Icons.Default.MusicNote,
+                                contentDescription = "Ambiente musical",
+                                tint = if (musicState.isPlaying || showMusicControls) palette.accent else palette.textPrimary
+                            )
+                        }
                         IconButton(onClick = { showTtsControls = !showTtsControls }) {
                             Icon(
                                 Icons.AutoMirrored.Filled.VolumeUp,
@@ -388,6 +411,94 @@ fun ReaderScreen(
                         else Modifier
                     )
             ) {
+                // Compact Ambient Music control bar (when active and expanded)
+                if (showMusicControls && musicState.currentTrackId != null) {
+                    HorizontalDivider(color = palette.textSecondary.copy(alpha = 0.2f))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    Icons.Default.MusicNote,
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = musicState.currentTrackTitle.orEmpty(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = onMusicPrev, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.SkipPrevious, contentDescription = "Pista anterior", tint = palette.textPrimary, modifier = Modifier.size(20.dp))
+                                }
+                                IconButton(onClick = onToggleMusicPlayPause, modifier = Modifier.size(34.dp)) {
+                                    Icon(
+                                        if (musicState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                        contentDescription = "Pausar o reproducir música",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                IconButton(onClick = onMusicNext, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.SkipNext, contentDescription = "Siguiente pista", tint = palette.textPrimary, modifier = Modifier.size(20.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        onMusicStop()
+                                        showMusicControls = false
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(Icons.Default.Stop, contentDescription = "Detener música", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                                }
+                                TextButton(
+                                    onClick = onOpenMusicLibrary,
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                ) {
+                                    Text("Elegir", color = palette.accent, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Vol. ${(musicState.volume * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                            Slider(
+                                value = musicState.volume,
+                                onValueChange = onMusicVolumeChange,
+                                valueRange = 0.05f..1.0f,
+                                modifier = Modifier.weight(1f).height(28.dp)
+                            )
+                            IconButton(onClick = { showMusicControls = false }, modifier = Modifier.size(26.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = "Ocultar barra musical", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+
                 // Offline synchronized TTS audio bar
                 if (showTtsControls || ttsState.isPlaying) {
                     HorizontalDivider(color = palette.textSecondary.copy(alpha = 0.2f))

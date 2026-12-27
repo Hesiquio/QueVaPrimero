@@ -164,4 +164,24 @@ class StudyPlanCatalogTest {
         assertFalse(UpdateChecker.isNewerVersion("v1.2.2", "1.3.0"))
         assertFalse(UpdateChecker.isNewerVersion("v0.9.9", "1.3.0"))
     }
+
+    @Test
+    fun ambientMusicCatalogHas32ValidTracksAndValidWikimediaUrls() {
+        val tracks = com.quevaprimero.app.audio.AmbientMusicCatalog.tracks
+        assertEquals(32, tracks.size)
+        assertEquals(tracks.size, tracks.map { it.id }.toSet().size)
+        for (cat in com.quevaprimero.app.audio.MusicCategory.entries) {
+            assertTrue(com.quevaprimero.app.audio.AmbientMusicCatalog.tracksForCategory(cat).isNotEmpty())
+        }
+        for (track in tracks) {
+            val urls = com.quevaprimero.app.audio.AmbientMusicCatalog.buildWikimediaUrls(track.wikimediaFileName)
+            assertEquals(2, urls.size)
+            assertTrue(urls[0].startsWith("https://upload.wikimedia.org/wikipedia/commons/"))
+            assertTrue(urls[1].startsWith("https://commons.wikimedia.org/wiki/Special:FilePath/"))
+        }
+        assertTrue(com.quevaprimero.app.audio.AmbientMusicManager.isSupportedAudioFile("Alabanza.mp3", ""))
+        assertTrue(com.quevaprimero.app.audio.AmbientMusicManager.isSupportedAudioFile("cancion.m4a", ""))
+        assertFalse(com.quevaprimero.app.audio.AmbientMusicManager.isSupportedAudioFile("foto.jpg", "image/jpeg"))
+        assertEquals("Sublime Gracia", com.quevaprimero.app.audio.AmbientMusicManager.stripAudioExtension("Sublime Gracia.mp3"))
+    }
 }

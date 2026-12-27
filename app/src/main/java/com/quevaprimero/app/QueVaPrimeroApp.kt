@@ -1,6 +1,7 @@
 package com.quevaprimero.app
 
 import android.app.Application
+import com.quevaprimero.app.audio.AmbientMusicManager
 import com.quevaprimero.app.data.backup.ExportBackupManager
 import com.quevaprimero.app.data.db.AppDatabase
 import com.quevaprimero.app.data.packs.StudyPackManager
@@ -22,6 +23,8 @@ class QueVaPrimeroApp : Application() {
         private set
     lateinit var ttsController: BibleTtsController
         private set
+    lateinit var ambientMusic: AmbientMusicManager
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -31,11 +34,13 @@ class QueVaPrimeroApp : Application() {
         repository = QueVaPrimeroRepository(this, database, prefsRepository)
         backupManager = ExportBackupManager(this, database, prefsRepository)
         ttsController = BibleTtsController(this)
+        ambientMusic = AmbientMusicManager(this)
         ReminderWorker.ensureNotificationChannel(this)
     }
 
     override fun onTerminate() {
         super.onTerminate()
         ttsController.shutdown()
+        ambientMusic.shutdown()
     }
 }

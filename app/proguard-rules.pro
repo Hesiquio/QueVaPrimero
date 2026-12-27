@@ -41,6 +41,14 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+-keep,includedescriptorclasses class com.quevaprimero.app.audio.**$$serializer { *; }
+-keepclassmembers class com.quevaprimero.app.audio.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.quevaprimero.app.audio.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
 # Room
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class *

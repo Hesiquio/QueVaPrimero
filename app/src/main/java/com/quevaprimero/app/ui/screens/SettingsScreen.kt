@@ -94,6 +94,7 @@ fun SettingsScreen(
     onOpenUpdateDialog: () -> Unit,
     onBack: () -> Unit,
     onOpenStudyPacks: () -> Unit,
+    onOpenMusicLibrary: () -> Unit,
     onToast: (String) -> Unit,
     onToggleKindle: (Boolean) -> Unit,
     onSelectTheme: (ReaderThemeMode) -> Unit,
@@ -167,6 +168,13 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text("📦 Gestionar Paquetes y Traducciones")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenMusicLibrary,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("🎵 Ambiente Musical (32 pistas + Tu Música)")
                     }
                 }
             }
@@ -577,6 +585,16 @@ fun SettingsScreen(
                     )
                     Text(
                         "Reina-Valera 1909 (spa_r09), Biblia en Español Sencillo (spa_bes), Biblia Libre para el Mundo (spa_blm), Hebreo Original Westminster Leningrad Codex (hbo_wlc) y BSB Interlinear (bsb-interlinear).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        "Música instrumental y sonidos ambientales (descarga opcional)",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        "Pistas vía Wikimedia Commons: Kevin MacLeod (incompetech.com, CC BY 2.0 / CC BY 3.0), Jason Shaw (Audionautix, CC BY 3.0), Aitua (CC BY-SA 4.0), Liam Riley / The Fitzcarraldos (CC BY-SA 3.0), Effib (CC BY-SA 3.0), USAF Band Strolling Strings y Cori Samuel / PDSounds (Dominio Público).",
                         style = MaterialTheme.typography.bodySmall
                     )
 

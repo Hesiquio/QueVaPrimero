@@ -67,6 +67,7 @@ import com.quevaprimero.app.data.seed.FullBibleCatalog
 import com.quevaprimero.app.data.seed.MedalDefinition
 import com.quevaprimero.app.data.seed.StudyPlanCatalog
 import com.quevaprimero.app.share.VerseImageSharer
+import com.quevaprimero.app.ui.screens.AmbientMusicScreen
 import com.quevaprimero.app.ui.screens.BibleBrowserScreen
 import com.quevaprimero.app.ui.screens.CalmPauseScreen
 import com.quevaprimero.app.ui.screens.CelebrationScreen
@@ -154,6 +155,7 @@ private object Routes {
     const val GLOSSARY = "glossary"
     const val SETTINGS = "settings"
     const val PACKS = "packs"
+    const val MUSIC = "music"
     const val WORKSHOP = "workshop"
     const val STUDY_EDITOR = "study_editor"
     const val PULPIT = "pulpit"
@@ -188,6 +190,7 @@ private fun QueVaPrimeroRoot(
     val pulpitStudy by viewModel.pulpitStudy.collectAsState()
     val packState by viewModel.packState.collectAsState()
     val ttsState by viewModel.ttsState.collectAsState()
+    val musicState by viewModel.musicState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchScope by viewModel.searchScope.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
@@ -222,6 +225,18 @@ private fun QueVaPrimeroRoot(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.importStudyFromUri(uri)
+    }
+
+    val pickMusicFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) viewModel.importLocalMusicFolder(treeUri)
+    }
+
+    val pickMusicSongsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) viewModel.importLocalMusicUris(uris)
     }
 
     LaunchedEffect(Unit) {
@@ -329,7 +344,10 @@ private fun QueVaPrimeroRoot(
                     studiesCount = studies.size,
                     isComeback = isComeback,
                     availableUpdate = availableUpdate,
+                    musicState = musicState,
                     onOpenUpdateDialog = { showUpdateDialog = true },
+                    onOpenMusicLibrary = { navController.navigate(Routes.MUSIC) },
+                    onToggleMusicPlayPause = { viewModel.ambientMusic.togglePlayPause() },
                     onContinueReading = { b, c, u, v ->
                         viewModel.openReading(b, c, u, targetVerse = v)
                         navController.navigate(Routes.READER)
@@ -413,12 +431,19 @@ private fun QueVaPrimeroRoot(
                     state = readerState,
                     prefs = prefs,
                     ttsState = ttsState,
+                    musicState = musicState,
                     packManager = viewModel.packManager,
                     activeTranslationLabel = activeTranslationShort,
                     onBack = {
                         viewModel.tts.stop()
                         navController.popBackStack()
                     },
+                    onOpenMusicLibrary = { navController.navigate(Routes.MUSIC) },
+                    onToggleMusicPlayPause = { viewModel.ambientMusic.togglePlayPause() },
+                    onMusicNext = { viewModel.ambientMusic.playNext() },
+                    onMusicPrev = { viewModel.ambientMusic.playPrevious() },
+                    onMusicStop = { viewModel.ambientMusic.stop() },
+                    onMusicVolumeChange = { viewModel.ambientMusic.setVolume(it) },
                     onSelectUnit = { idx ->
                         viewModel.openReading(readerState.bookId, readerState.chapter, idx)
                     },
@@ -496,6 +521,7 @@ private fun QueVaPrimeroRoot(
                     onOpenUpdateDialog = { showUpdateDialog = true },
                     onBack = { navController.popBackStack() },
                     onOpenStudyPacks = { navController.navigate(Routes.PACKS) },
+                    onOpenMusicLibrary = { navController.navigate(Routes.MUSIC) },
                     onToast = viewModel::showToast,
                     onToggleKindle = viewModel::setKindleMode,
                     onSelectTheme = viewModel::setReaderTheme,
@@ -528,6 +554,30 @@ private fun QueVaPrimeroRoot(
                     onDownloadPack = viewModel::downloadPack,
                     onRemovePack = viewModel::removePack,
                     onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Routes.MUSIC) {
+                AmbientMusicScreen(
+                    musicState = musicState,
+                    onBack = { navController.popBackStack() },
+                    onPlayCatalogTrack = { viewModel.ambientMusic.playCatalogTrack(it) },
+                    onDownloadCatalogTrack = viewModel::downloadMusicTrack,
+                    onDownloadCategory = viewModel::downloadMusicCategory,
+                    onRemoveCatalogTrack = viewModel::removeMusicTrack,
+                    onClearDownloads = viewModel::clearMusicDownloads,
+                    onPickLocalFolder = { pickMusicFolderLauncher.launch(null) },
+                    onPickLocalSongs = { pickMusicSongsLauncher.launch(arrayOf("audio/*")) },
+                    onPlayLocalTrack = { viewModel.ambientMusic.playLocalTrack(it) },
+                    onPlayAllLocal = { viewModel.ambientMusic.playAllLocalTracks() },
+                    onRemoveLocalTrack = viewModel::removeLocalMusicTrack,
+                    onClearLocalTracks = viewModel::clearLocalMusicTracks,
+                    onTogglePlayPause = { viewModel.ambientMusic.togglePlayPause() },
+                    onNext = { viewModel.ambientMusic.playNext() },
+                    onPrevious = { viewModel.ambientMusic.playPrevious() },
+                    onStop = { viewModel.ambientMusic.stop() },
+                    onVolumeChange = { viewModel.ambientMusic.setVolume(it) },
+                    onCycleMode = { viewModel.ambientMusic.cyclePlaybackMode() }
                 )
             }
 
