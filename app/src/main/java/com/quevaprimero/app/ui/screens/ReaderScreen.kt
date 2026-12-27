@@ -128,12 +128,16 @@ fun ReaderScreen(
     state: ReaderScreenState,
     prefs: UserPreferences,
     ttsState: TtsUiState,
+    packManager: com.quevaprimero.app.data.packs.StudyPackManager,
+    activeTranslationLabel: String,
     onBack: () -> Unit,
     onSelectUnit: (Int) -> Unit,
     onNextUnit: () -> Unit,
     onPrevUnit: () -> Unit,
     onMarkCompleted: () -> Unit,
     onCopyToast: (String) -> Unit,
+    onOpenPacksSettings: () -> Unit,
+    onStartStudyWithVerse: (VerseEntity, List<com.quevaprimero.app.data.study.SavedOriginalWord>, String) -> Unit,
     onToggleHighlight: (VerseEntity, HighlightColor?) -> Unit,
     onSaveNote: (VerseEntity, String) -> Unit,
     onAddQuickThought: (String, Int?) -> Unit,
@@ -205,6 +209,7 @@ fun ReaderScreen(
     }
     var showAppearanceSheet by remember { mutableStateOf(false) }
     var showNoteDialogFor by remember { mutableStateOf<VerseEntity?>(null) }
+    var exegesisVerse by remember { mutableStateOf<VerseEntity?>(null) }
     var showQuickThoughtDialog by remember { mutableStateOf(false) }
     var activeGlossaryTerm by remember { mutableStateOf<GlossaryTerm?>(null) }
     var showTtsControls by remember { mutableStateOf(false) }
@@ -281,7 +286,7 @@ fun ReaderScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = currentUnit?.let { "⏱️ ${it.estimatedMinutes} min · VBL" } ?: "VBL",
+                                text = currentUnit?.let { "⏱️ ${it.estimatedMinutes} min · $activeTranslationLabel" } ?: activeTranslationLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textSecondary
                             )
@@ -375,7 +380,7 @@ fun ReaderScreen(
                     }
                 }
 
-                // Selected Verse Action Bar (4 Highlight Colors, Note, Copy, Share Image Card, TTS)
+                // Selected Verse Action Bar (4 Highlight Colors, Note, Copy, Share Card, TTS, Estudiar/Exégesis)
                 selectedVerse?.let { v ->
                     val existingHighlight = state.highlights[v.verseKey]
                     HorizontalDivider(color = palette.textSecondary.copy(alpha = 0.25f))
@@ -395,8 +400,19 @@ fun ReaderScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = palette.textPrimary
                             )
-                            IconButton(onClick = { selectedVerse = null }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = palette.textSecondary)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = {
+                                        exegesisVerse = v
+                                        selectedVerse = null
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("🔎 Original / Exégesis", color = palette.accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                                }
+                                IconButton(onClick = { selectedVerse = null }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = palette.textSecondary)
+                                }
                             }
                         }
                         Row(
@@ -939,6 +955,18 @@ fun ReaderScreen(
             confirmButton = {
                 Button(onClick = { activeGlossaryTerm = null }) { Text("Entendido") }
             }
+        )
+    }
+
+    // Verse Exegesis & Original Languages Sheet
+    exegesisVerse?.let { v ->
+        VerseExegesisSheet(
+            verse = v,
+            packManager = packManager,
+            onDismiss = { exegesisVerse = null },
+            onOpenPacksSettings = onOpenPacksSettings,
+            onJumpToRef = { b, c, _ -> onJumpToBookChapter(b, c) },
+            onStartStudyWithVerse = onStartStudyWithVerse
         )
     }
 }

@@ -70,8 +70,11 @@ data class ReaderScreenState(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as QueVaPrimeroApp
     val repo = app.repository
+    val packManager = app.packManager
     private val backupManager = app.backupManager
     val tts = app.ttsController
+
+    val packState = packManager.state
 
     private val _isBibleReady = MutableStateFlow(false)
     val isBibleReady: StateFlow<Boolean> = _isBibleReady.asStateFlow()
@@ -133,6 +136,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val glossaryLookups: StateFlow<List<GlossaryLookupEntity>> = repo.observeGlossaryLookups().stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
     )
+
+    val studies: StateFlow<List<com.quevaprimero.app.data.db.StudyEntity>> = repo.observeStudies().stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
+    )
+
+    private val _editingStudy = MutableStateFlow(
+        com.quevaprimero.app.data.db.StudyEntity(title = "", passageRef = "")
+    )
+    val editingStudy: StateFlow<com.quevaprimero.app.data.db.StudyEntity> = _editingStudy.asStateFlow()
+
+    private val _pulpitStudy = MutableStateFlow(
+        com.quevaprimero.app.data.db.StudyEntity(title = "", passageRef = "")
+    )
+    val pulpitStudy: StateFlow<com.quevaprimero.app.data.db.StudyEntity> = _pulpitStudy.asStateFlow()
 
     val ttsState: StateFlow<TtsUiState> = tts.state
 
@@ -298,13 +315,111 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         tts.stop()
         viewModelScope.launch {
-            val verses = repo.getChapterVerses(bookId, chapter)
-            _chapterVerses.value = verses
+            val baseVerses = repo.getChapterVerses(bookId, chapter)
+            val activeTr = repo.prefs.getSnapshot().activeTranslationId
+            val finalVerses = if (activeTr != "spa_vbl" && packManager.isPackInstalled(activeTr)) {
+                val altMap = packManager.getChapterVersesFromPack(activeTr, bookId, chapter)
+                if (altMap.isNotEmpty()) {
+                    baseVerses.map { v -> altMap[v.verse]?.let { v.copy(text = it) } ?: v }
+                } else baseVerses
+            } else baseVerses
+
+            _chapterVerses.value = finalVerses
             _readerPosition.value = ReaderPosition(bookId, chapter, unitIndex, targetVerse)
             // Save reading position for Home "Continuar donde me quedé" when reading guided plan books
             if (savePosition && StudyPlanCatalog.isInGuidedPlan(bookId)) {
-                val firstVerse = targetVerse ?: verses.firstOrNull()?.verse ?: 1
+                val firstVerse = targetVerse ?: finalVerses.firstOrNull()?.verse ?: 1
                 repo.prefs.updateLastPosition(bookId, chapter, unitIndex, firstVerse)
+            }
+        }
+    }
+
+    fun downloadPack(packId: String) {
+        viewModelScope.launch {
+            val res = packManager.downloadPack(packId)
+            _toastEvents.tryEmit(
+                res.getOrElse { "Error al descargar paquete: ${it.message}" }
+            )
+        }
+    }
+
+    fun removePack(packId: String) {
+        viewModelScope.launch {
+            packManager.removePack(packId)
+            if (repo.prefs.getSnapshot().activeTranslationId == packId) {
+                repo.prefs.setActiveTranslation("spa_vbl")
+                val pos = _readerPosition.value
+                openReading(pos.bookId, pos.chapter, pos.unitIndex, savePosition = false)
+            }
+            _toastEvents.tryEmit("Paquete eliminado del dispositivo")
+        }
+    }
+
+    fun setActiveTranslation(translationId: String) {
+        viewModelScope.launch {
+            repo.prefs.setActiveTranslation(translationId)
+            val pos = _readerPosition.value
+            openReading(pos.bookId, pos.chapter, pos.unitIndex, pos.targetVerse, savePosition = false)
+            _toastEvents.tryEmit("Traducción activa: ${packManager.getTranslationShortLabel(translationId)}")
+        }
+    }
+
+    fun startBlankStudy() {
+        _editingStudy.value = com.quevaprimero.app.data.db.StudyEntity(
+            title = "",
+            passageRef = ""
+        )
+    }
+
+    fun startStudyFromVerse(
+        verse: VerseEntity,
+        words: List<com.quevaprimero.app.data.study.SavedOriginalWord>,
+        crossRefs: String
+    ) {
+        _editingStudy.value = com.quevaprimero.app.data.db.StudyEntity(
+            title = "Estudio de ${verse.bookName} ${verse.chapter}:${verse.verse}",
+            passageRef = "${verse.bookName} ${verse.chapter}:${verse.verse}",
+            passageText = verse.text,
+            originalWordsJson = com.quevaprimero.app.data.study.StudyJsonCodec.encodeWords(words),
+            crossReferences = crossRefs
+        )
+    }
+
+    fun openStudyForEditing(study: com.quevaprimero.app.data.db.StudyEntity) {
+        _editingStudy.value = study
+    }
+
+    fun openStudyInPulpit(study: com.quevaprimero.app.data.db.StudyEntity) {
+        _pulpitStudy.value = study
+    }
+
+    fun saveStudy(study: com.quevaprimero.app.data.db.StudyEntity) {
+        viewModelScope.launch {
+            val (savedId, medals) = repo.saveStudy(study)
+            _editingStudy.value = study.copy(id = savedId)
+            emitMedals(medals)
+            _toastEvents.tryEmit("Estudio guardado ✓")
+        }
+    }
+
+    fun deleteStudy(id: Long) {
+        viewModelScope.launch {
+            repo.deleteStudy(id)
+            _toastEvents.tryEmit("Estudio eliminado")
+        }
+    }
+
+    fun importStudyFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val res = com.quevaprimero.app.data.study.StudyExporter.parseImportedStudy(app, uri)
+            val entity = res.getOrNull()
+            if (entity != null) {
+                val (id, medals) = repo.saveStudy(entity)
+                _editingStudy.value = entity.copy(id = id)
+                emitMedals(medals)
+                _toastEvents.tryEmit("Estudio importado: ${entity.title} ✓")
+            } else {
+                _toastEvents.tryEmit("No se pudo importar el estudio: ${res.exceptionOrNull()?.message}")
             }
         }
     }

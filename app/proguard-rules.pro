@@ -25,6 +25,22 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+-keep,includedescriptorclasses class com.quevaprimero.app.data.study.**$$serializer { *; }
+-keepclassmembers class com.quevaprimero.app.data.study.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.quevaprimero.app.data.study.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+-keep,includedescriptorclasses class com.quevaprimero.app.data.packs.**$$serializer { *; }
+-keepclassmembers class com.quevaprimero.app.data.packs.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.quevaprimero.app.data.packs.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
 # Room
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class *

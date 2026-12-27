@@ -70,9 +70,13 @@ import com.quevaprimero.app.ui.screens.MedalsScreen
 import com.quevaprimero.app.ui.screens.NotebookScreen
 import com.quevaprimero.app.ui.screens.OnboardingScreen
 import com.quevaprimero.app.ui.screens.PlanScreen
+import com.quevaprimero.app.ui.screens.PulpitModeScreen
 import com.quevaprimero.app.ui.screens.ReaderScreen
 import com.quevaprimero.app.ui.screens.SearchScreen
 import com.quevaprimero.app.ui.screens.SettingsScreen
+import com.quevaprimero.app.ui.screens.StudyEditorScreen
+import com.quevaprimero.app.ui.screens.StudyPacksScreen
+import com.quevaprimero.app.ui.screens.StudyWorkshopListScreen
 import com.quevaprimero.app.ui.theme.QueVaPrimeroTheme
 import com.quevaprimero.app.ui.viewmodel.MainViewModel
 import java.text.SimpleDateFormat
@@ -125,6 +129,10 @@ private object Routes {
     const val SEARCH = "search"
     const val GLOSSARY = "glossary"
     const val SETTINGS = "settings"
+    const val PACKS = "packs"
+    const val WORKSHOP = "workshop"
+    const val STUDY_EDITOR = "study_editor"
+    const val PULPIT = "pulpit"
     const val CELEBRATION = "celebration"
 }
 
@@ -151,6 +159,10 @@ private fun QueVaPrimeroRoot(
     val activityDays by viewModel.activityDays.collectAsState()
     val unlockedMedals by viewModel.unlockedMedals.collectAsState()
     val glossaryLookups by viewModel.glossaryLookups.collectAsState()
+    val studies by viewModel.studies.collectAsState()
+    val editingStudy by viewModel.editingStudy.collectAsState()
+    val pulpitStudy by viewModel.pulpitStudy.collectAsState()
+    val packState by viewModel.packState.collectAsState()
     val ttsState by viewModel.ttsState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchScope by viewModel.searchScope.collectAsState()
@@ -177,6 +189,12 @@ private fun QueVaPrimeroRoot(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.importJsonBackup(uri)
+    }
+
+    val importStudyLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importStudyFromUri(uri)
     }
 
     LaunchedEffect(Unit) {
@@ -241,6 +259,7 @@ private fun QueVaPrimeroRoot(
         Triple(Routes.MEDALS, "Medallas", Icons.Default.EmojiEvents)
     )
     val showBottomBar = currentRoute in bottomTabs.map { it.first }
+    val activeTranslationShort = viewModel.packManager.getTranslationShortLabel(prefs.activeTranslationId)
 
     Scaffold(
         contentWindowInsets = if (showBottomBar) WindowInsets.safeDrawing else WindowInsets(0),
@@ -280,6 +299,7 @@ private fun QueVaPrimeroRoot(
                     progressList = progressList,
                     activityDays = activityDays,
                     unlockedMedalCount = unlockedMedals.size,
+                    studiesCount = studies.size,
                     isComeback = isComeback,
                     onContinueReading = { b, c, u, v ->
                         viewModel.openReading(b, c, u, targetVerse = v)
@@ -291,6 +311,7 @@ private fun QueVaPrimeroRoot(
                     onOpenGlossary = { navController.navigate(Routes.GLOSSARY) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onOpenPlan = { navController.navigate(Routes.PLAN) },
+                    onOpenWorkshop = { navController.navigate(Routes.WORKSHOP) },
                     onOpenCelebration = { navController.navigate(Routes.CELEBRATION) },
                     onToggleKindle = viewModel::setKindleMode
                 )
@@ -348,6 +369,7 @@ private fun QueVaPrimeroRoot(
                     quickThoughts = quickThoughts,
                     quizzes = quizzes,
                     glossaryLookups = glossaryLookups,
+                    studiesCount = studies.size,
                     comebackCount = prefs.comebackCount,
                     onOpenPromiseChapter = { b, c, v ->
                         viewModel.openReading(b, c, 0, targetVerse = v)
@@ -362,6 +384,8 @@ private fun QueVaPrimeroRoot(
                     state = readerState,
                     prefs = prefs,
                     ttsState = ttsState,
+                    packManager = viewModel.packManager,
+                    activeTranslationLabel = activeTranslationShort,
                     onBack = {
                         viewModel.tts.stop()
                         navController.popBackStack()
@@ -380,6 +404,11 @@ private fun QueVaPrimeroRoot(
                         )
                     },
                     onCopyToast = viewModel::showToast,
+                    onOpenPacksSettings = { navController.navigate(Routes.PACKS) },
+                    onStartStudyWithVerse = { verse, words, xrefs ->
+                        viewModel.startStudyFromVerse(verse, words, xrefs)
+                        navController.navigate(Routes.STUDY_EDITOR)
+                    },
                     onToggleHighlight = viewModel::toggleHighlight,
                     onSaveNote = { v, txt -> viewModel.saveNote(v, txt) },
                     onAddQuickThought = viewModel::addQuickThought,
@@ -430,7 +459,10 @@ private fun QueVaPrimeroRoot(
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     prefs = prefs,
+                    installedPacksCount = packState.installedIds.size,
+                    activeTranslationLabel = activeTranslationShort,
                     onBack = { navController.popBackStack() },
+                    onOpenStudyPacks = { navController.navigate(Routes.PACKS) },
                     onToggleKindle = viewModel::setKindleMode,
                     onSelectTheme = viewModel::setReaderTheme,
                     onSelectFont = viewModel::setFontOption,
@@ -449,6 +481,61 @@ private fun QueVaPrimeroRoot(
                     onImportJsonBackup = {
                         importJsonLauncher.launch(arrayOf("application/json", "*/*"))
                     }
+                )
+            }
+
+            composable(Routes.PACKS) {
+                StudyPacksScreen(
+                    catalog = viewModel.packManager.catalog,
+                    packState = packState,
+                    activeTranslationId = prefs.activeTranslationId,
+                    installedTranslations = viewModel.packManager.getInstalledReadableTranslations(),
+                    onSelectActiveTranslation = viewModel::setActiveTranslation,
+                    onDownloadPack = viewModel::downloadPack,
+                    onRemovePack = viewModel::removePack,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Routes.WORKSHOP) {
+                StudyWorkshopListScreen(
+                    studies = studies,
+                    onBack = { navController.popBackStack() },
+                    onCreateNew = {
+                        viewModel.startBlankStudy()
+                        navController.navigate(Routes.STUDY_EDITOR)
+                    },
+                    onOpenStudy = { st ->
+                        viewModel.openStudyForEditing(st)
+                        navController.navigate(Routes.STUDY_EDITOR)
+                    },
+                    onOpenPulpit = { st ->
+                        viewModel.openStudyInPulpit(st)
+                        navController.navigate(Routes.PULPIT)
+                    },
+                    onDeleteStudy = viewModel::deleteStudy,
+                    onImportStudyFile = {
+                        importStudyLauncher.launch(arrayOf("application/json", "*/*"))
+                    }
+                )
+            }
+
+            composable(Routes.STUDY_EDITOR) {
+                StudyEditorScreen(
+                    initialStudy = editingStudy,
+                    onBack = { navController.popBackStack() },
+                    onSave = viewModel::saveStudy,
+                    onOpenPulpit = { st ->
+                        viewModel.openStudyInPulpit(st)
+                        navController.navigate(Routes.PULPIT)
+                    }
+                )
+            }
+
+            composable(Routes.PULPIT) {
+                PulpitModeScreen(
+                    study = pulpitStudy,
+                    onBack = { navController.popBackStack() }
                 )
             }
 

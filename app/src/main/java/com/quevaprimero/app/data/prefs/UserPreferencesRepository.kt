@@ -67,7 +67,8 @@ data class UserPreferences(
     val lastUnitIndex: Int = 0,
     val lastVerseNumber: Int = 1,
     val lastOpenedEpochDay: Long = 0L,
-    val comebackCount: Int = 0
+    val comebackCount: Int = 0,
+    val activeTranslationId: String = "spa_vbl"
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -96,6 +97,7 @@ class UserPreferencesRepository(private val context: Context) {
         val LAST_VERSE = intPreferencesKey("last_verse")
         val LAST_OPENED_DAY = longPreferencesKey("last_opened_day")
         val COMEBACK_COUNT = intPreferencesKey("comeback_count")
+        val ACTIVE_TRANSLATION = stringPreferencesKey("active_translation")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -123,7 +125,8 @@ class UserPreferencesRepository(private val context: Context) {
             lastUnitIndex = prefs[Keys.LAST_UNIT_INDEX] ?: 0,
             lastVerseNumber = prefs[Keys.LAST_VERSE] ?: 1,
             lastOpenedEpochDay = prefs[Keys.LAST_OPENED_DAY] ?: 0L,
-            comebackCount = prefs[Keys.COMEBACK_COUNT] ?: 0
+            comebackCount = prefs[Keys.COMEBACK_COUNT] ?: 0,
+            activeTranslationId = prefs[Keys.ACTIVE_TRANSLATION] ?: "spa_vbl"
         )
     }
 
@@ -267,6 +270,10 @@ class UserPreferencesRepository(private val context: Context) {
         return isComeback
     }
 
+    suspend fun setActiveTranslation(translationId: String) {
+        context.dataStore.edit { it[Keys.ACTIVE_TRANSLATION] = translationId }
+    }
+
     suspend fun restoreFromBackup(prefs: UserPreferences) {
         context.dataStore.edit { p ->
             p[Keys.ONBOARDING_COMPLETED] = prefs.onboardingCompleted
@@ -292,6 +299,7 @@ class UserPreferencesRepository(private val context: Context) {
             p[Keys.LAST_UNIT_INDEX] = prefs.lastUnitIndex
             p[Keys.LAST_VERSE] = prefs.lastVerseNumber
             p[Keys.COMEBACK_COUNT] = prefs.comebackCount
+            p[Keys.ACTIVE_TRANSLATION] = prefs.activeTranslationId
         }
     }
 }

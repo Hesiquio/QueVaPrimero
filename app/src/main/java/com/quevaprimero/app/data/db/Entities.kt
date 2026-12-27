@@ -165,3 +165,29 @@ data class GlossaryLookupEntity(
     @PrimaryKey val termId: String,
     val lookedUpAt: Long
 )
+
+@Entity(tableName = "studies")
+data class StudyEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val title: String,
+    val passageRef: String,
+    val passageText: String = "",
+    // Paso 1: Exégesis
+    val authorAndAudience: String = "",
+    val historicalContext: String = "",
+    val originalWordsJson: String = "[]",
+    val crossReferences: String = "",
+    // Paso 2: Hermenéutica
+    val centralIdea: String = "",
+    val aboutGod: String = "",
+    val timelessPrinciple: String = "",
+    // Paso 3: Homilética
+    val introduction: String = "",
+    val outlinePointsJson: String = "[]",
+    val application: String = "",
+    val prayerCall: String = "",
+    val targetMinutes: Int = 25,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+

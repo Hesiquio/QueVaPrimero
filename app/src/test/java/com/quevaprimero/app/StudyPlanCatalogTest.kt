@@ -1,8 +1,14 @@
 package com.quevaprimero.app
 
+import com.quevaprimero.app.data.db.StudyEntity
 import com.quevaprimero.app.data.seed.FullBibleCatalog
 import com.quevaprimero.app.data.seed.StudyPlanCatalog
 import com.quevaprimero.app.data.seed.Testament
+import com.quevaprimero.app.data.study.SavedOriginalWord
+import com.quevaprimero.app.data.study.SermonPoint
+import com.quevaprimero.app.data.study.SpanishOriginalLexicon
+import com.quevaprimero.app.data.study.StudyExporter
+import com.quevaprimero.app.data.study.StudyJsonCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -52,14 +58,61 @@ class StudyPlanCatalogTest {
     }
 
     @Test
-    fun all18MedalsHavePromiseVersesAndHopeNotes() {
-        assertEquals(18, StudyPlanCatalog.medals.size)
+    fun all20MedalsHavePromiseVersesAndHopeNotes() {
+        assertEquals(20, StudyPlanCatalog.medals.size)
         for (medal in StudyPlanCatalog.medals) {
             assertTrue(medal.promiseRef.isNotBlank())
             assertTrue(medal.promiseText.isNotBlank())
             assertTrue(medal.hopeNote.isNotBlank())
             assertNotNull(FullBibleCatalog.byId[medal.promiseBookId])
         }
+    }
+
+    @Test
+    fun spanishOriginalLexiconNormalizesAndResolvesKeyTerms() {
+        val logos = SpanishOriginalLexicon.lookup("G3056")
+        assertNotNull(logos)
+        assertEquals("lógos", logos!!.transliteration)
+
+        val agape = SpanishOriginalLexicon.lookup("G26")
+        assertNotNull(agape)
+        assertEquals("G0026", agape!!.strongs)
+
+        val hesed = SpanishOriginalLexicon.lookup("H2617")
+        assertNotNull(hesed)
+        assertTrue(hesed!!.spanishMeaning.contains("Amor fiel"))
+    }
+
+    @Test
+    fun studyCodecAndExportersFormatProperly() {
+        val words = listOf(SavedOriginalWord("G3056", "λόγος", "lógos", "Sustantivo", "Palabra viva"))
+        val points = listOf(SermonPoint("Jesús es la Luz", "Juan 1:4-5", "La oscuridad no puede vencerla", "Una vela en un cuarto oscuro"))
+        val study = StudyEntity(
+            title = "La Palabra hecha carne",
+            passageRef = "Juan 1:1-14",
+            passageText = "En el principio ya existía la Palabra",
+            centralIdea = "Jesús revela plenamente al Padre",
+            originalWordsJson = StudyJsonCodec.encodeWords(words),
+            outlinePointsJson = StudyJsonCodec.encodePoints(points)
+        )
+
+        val wa = StudyExporter.buildWhatsAppText(study)
+        assertTrue(wa.contains("La Palabra hecha carne"))
+        assertTrue(wa.contains("G3056"))
+        assertTrue(wa.contains("Jesús es la Luz"))
+
+        val md = StudyExporter.buildMarkdown(study)
+        assertTrue(md.contains("# La Palabra hecha carne"))
+        assertTrue(md.contains("## 1. Exégesis"))
+        assertTrue(md.contains("## 2. Hermenéutica"))
+        assertTrue(md.contains("## 3. Homilética"))
+
+        val jsonRoundTrip = StudyJsonCodec.decodeShareable(
+            StudyJsonCodec.encodeShareable(StudyExporter.toShareablePackage(study))
+        )
+        assertEquals("La Palabra hecha carne", jsonRoundTrip.title)
+        assertEquals(1, jsonRoundTrip.originalWords.size)
+        assertEquals(1, jsonRoundTrip.outlinePoints.size)
     }
 
     @Test

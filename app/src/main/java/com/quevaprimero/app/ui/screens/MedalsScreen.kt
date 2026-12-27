@@ -68,6 +68,7 @@ fun MedalsScreen(
     quickThoughts: List<QuickThoughtEntity>,
     quizzes: List<QuizAnswerEntity>,
     glossaryLookups: List<GlossaryLookupEntity>,
+    studiesCount: Int,
     comebackCount: Int,
     onOpenPromiseChapter: (String, Int, Int) -> Unit,
     onCopyToast: (String) -> Unit
@@ -108,7 +109,9 @@ fun MedalsScreen(
         "quick_mind" to quickThoughts.size,
         "quiz_master" to quizzes.size,
         "ot_explorer" to touchedBookIds.count { it in FullBibleCatalog.oldTestamentIds },
-        "full_bible" to touchedBookIds.count { !StudyPlanCatalog.isInGuidedPlan(it) }
+        "full_bible" to touchedBookIds.count { !StudyPlanCatalog.isInGuidedPlan(it) },
+        "exegete" to studiesCount,
+        "preacher" to studiesCount
     )
 
     LazyColumn(

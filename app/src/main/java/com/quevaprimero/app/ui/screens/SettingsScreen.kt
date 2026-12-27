@@ -63,7 +63,10 @@ import com.quevaprimero.app.data.prefs.UserPreferences
 @Composable
 fun SettingsScreen(
     prefs: UserPreferences,
+    installedPacksCount: Int,
+    activeTranslationLabel: String,
     onBack: () -> Unit,
+    onOpenStudyPacks: () -> Unit,
     onToggleKindle: (Boolean) -> Unit,
     onSelectTheme: (ReaderThemeMode) -> Unit,
     onSelectFont: (ReaderFontOption) -> Unit,
@@ -109,6 +112,28 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Optional Downloadable Translations & Original-Language Packs
+            item {
+                SectionCard("Traducciones y Paquetes de Estudio (Opcionales)") {
+                    Text(
+                        "Traducción activa: $activeTranslationLabel · $installedPacksCount paquete(s) adicional(es) descargado(s)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "Descarga solo si los necesitas: Reina-Valera 1909, Español Sencillo, Biblia Libre para el Mundo, Griego Koiné (NT), Hebreo Original (AT), Interlineal Strong y Referencias Cruzadas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = onOpenStudyPacks,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("📦 Gestionar Paquetes y Traducciones")
+                    }
+                }
+            }
             // Google Drive Auto Backup + Manual Export/Import + Direct Share
             item {
                 SectionCard("Respaldo y Exportación (100% tuyo)") {

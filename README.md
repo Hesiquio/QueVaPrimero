@@ -8,21 +8,14 @@ App nativa de Android (**Kotlin + Jetpack Compose**) **100% offline** para leer 
 3. **Etapa 3 — Vida y Obra Histórica de Jesús:** Marcos, Mateo y Lucas
 4. **Etapa 4 — Impacto de Jesús en el Mundo:** Hechos de los Apóstoles
 
-## Características principales (v1.1.0)
-- **Biblia completa (66 libros · 1,189 capítulos · 31,086 versículos VBL) 100% offline:** Además del plan guiado *Empezar por Jesús*, incluye la pestaña **Biblia** (Antiguo y Nuevo Testamento) y buscador instantáneo SQLite FTS4 con filtros y salto directo por cita (ej. `Salmos 23`, `Romanos 8:28`).
+## Características principales (v1.2.0)
+- **Biblia completa (66 libros · 1,189 capítulos · 31,086 versículos VBL) 100% offline:** La instalación inicial viene limpia y liviana (~4.3 MB) con VBL, pestaña **Biblia** (Antiguo y Nuevo Testamento) y buscador instantáneo SQLite FTS4 con filtros y salto directo por cita (ej. `Salmos 23`, `Romanos 8:28`).
+- **Paquetes de Estudio y Traducciones Opcionales (en Ajustes):** Descarga 1 sola vez solo lo que necesites y úsalo offline: **Reina-Valera 1909**, **Biblia en Español Sencillo (BES)**, **Biblia Libre para el Mundo (BLM)**, **Griego Koiné Original (SBLGNT)**, **Hebreo Original (WLC)** e **Interlineal + Léxico Strong (STEPBible) + Referencias Cruzadas (TSK)**.
+- **Taller de Estudio y Prédica (Exégesis · Hermenéutica · Homilética):** Analiza cualquier versículo en su idioma original (con léxico español offline integrado), prepara bosquejos en 3 pasos claros, predica con **Modo Púlpito** (pantalla siempre encendida, cronómetro discreto y checklist interactivo) y comparte en **4 formatos**: **PDF elegante**, **WhatsApp**, **Markdown (`.md`)** y **archivo importable `.qvp-estudio.json`**.
 - **Versículo del Día (385+ versículos VBL):** Tarjeta diaria en *Inicio* con opción de versículo al azar, lectura en su capítulo, copiado rápido y tarjeta PNG.
-- **18 Medallas con Promesa y Esperanza:** Cada medalla desbloquea una promesa bíblica en VBL como ancla de esperanza en el tiempo fiel de Dios (con opción de copiar, compartir tarjeta o abrir su capítulo).
-- **Auto Backup a tu Google Drive + Exportación:**
-  - Configurado con **Android Auto Backup** (`backup_rules.xml` y `data_extraction_rules.xml` + Room en modo `TRUNCATE`) para respaldar tu progreso, subrayados, notas y medallas automáticamente en tu cuenta personal de Google Drive.
-  - **Exportación y envío directo en Markdown (`.md`)** (guardar en Archivos o compartir directo a WhatsApp/Correo/Drive).
-  - **Respaldo y restauración completa (`.qvp.json`)** mediante el selector nativo de Android.
-- **Modo Kindle (ahorro real de batería):**
-  - Fondo **Negro Puro AMOLED (`#000000`)** y modo **Papel E-Ink** en escala de grises mate.
-  - **Paginación por toque** en bordes izquierdo/derecho sin scroll infinito, **brillo independiente**, **modo inmersivo** y opción de **cero animaciones**.
-- **Diseño amigable para TDAH:**
-  - **Micro-lecturas (2–4 min)**, **regla de enfoque**, botón **"Continuar donde me quedé"**, rescate **"¿Dónde íbamos?"**, pausa serena inicial (*"Dios antes que todo"*), captura **⚡ Pensamiento rápido**, **tipografías offline** (*Lexend*, *Atkinson Hyperlegible*, *Literata*), **audio lectura sincronizada offline** (TTS) y **constancia sin culpa**.
-- **Aprendizaje activo y utilidades:**
-  - 4 colores de subrayado, notas por versículo, botón **Copiar versículo**, **desmarcar lectura** si se tocó por error, preguntas de comprensión, reflexiones, conexiones entre libros, glosario (24 términos), tarjetas PNG, **Widget Glance** y **recordatorio diario con reloj libre (TimePicker)** persistente tras reinicios (`BOOT_COMPLETED`).
+- **20 Medallas con Promesa y Esperanza:** Cada medalla desbloquea una promesa bíblica en VBL como ancla de esperanza en el tiempo fiel de Dios.
+- **Auto Backup a tu Google Drive + Exportación:** Android Auto Backup (incluyendo tus estudios y prédicas), exportación/envío directo `.md` y respaldo/restauración `.qvp.json`.
+- **Modo Kindle + Enfoque TDAH:** Fondo Negro Puro AMOLED (`#000000`), Papel E-Ink, paginación por toque, brillo independiente, micro-lecturas (2–4 min), regla de enfoque, pausa serena (*"Dios antes que todo"*), captura **⚡ Pensamiento rápido**, tipografías offline (*Lexend*, *Atkinson Hyperlegible*, *Literata*), audio lectura TTS sincronizada, **Widget Glance** y **recordatorio con `TimePicker`** persistente tras reinicios.
 
 ## Instalación
 Descarga el archivo `.apk` desde la sección **[Releases](https://github.com/Hesiquio/QueVaPrimero/releases)** en tu teléfono Android y habilita *"Instalar aplicaciones desconocidas"* si Android lo solicita.

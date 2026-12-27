@@ -13,6 +13,7 @@ import com.quevaprimero.app.data.db.QuickThoughtEntity
 import com.quevaprimero.app.data.db.QuizAnswerEntity
 import com.quevaprimero.app.data.db.ReadingProgressEntity
 import com.quevaprimero.app.data.db.ReflectionAnswerEntity
+import com.quevaprimero.app.data.db.StudyEntity
 import com.quevaprimero.app.data.db.UnlockedMedalEntity
 import com.quevaprimero.app.data.prefs.ReaderFontOption
 import com.quevaprimero.app.data.prefs.ReaderThemeMode
@@ -31,7 +32,7 @@ import java.util.Locale
 @Serializable
 data class BackupPayload(
     val app: String = "QueVaPrimero",
-    val formatVersion: Int = 1,
+    val formatVersion: Int = 2,
     val exportedAt: Long = System.currentTimeMillis(),
     val preferences: BackupPrefs,
     val highlights: List<BackupHighlight>,
@@ -42,7 +43,29 @@ data class BackupPayload(
     val quizzes: List<BackupQuiz>,
     val activityDays: List<BackupActivityDay>,
     val medals: List<BackupMedal>,
-    val glossaryLookups: List<BackupGlossaryLookup>
+    val glossaryLookups: List<BackupGlossaryLookup>,
+    val studies: List<BackupStudy> = emptyList()
+)
+
+@Serializable
+data class BackupStudy(
+    val title: String,
+    val passageRef: String,
+    val passageText: String = "",
+    val authorAndAudience: String = "",
+    val historicalContext: String = "",
+    val originalWordsJson: String = "[]",
+    val crossReferences: String = "",
+    val centralIdea: String = "",
+    val aboutGod: String = "",
+    val timelessPrinciple: String = "",
+    val introduction: String = "",
+    val outlinePointsJson: String = "[]",
+    val application: String = "",
+    val prayerCall: String = "",
+    val targetMinutes: Int = 25,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
 )
 
 @Serializable
@@ -302,6 +325,15 @@ class ExportBackupManager(
                 },
                 glossaryLookups = dao.getGlossaryLookupsSync().map {
                     BackupGlossaryLookup(it.termId, it.lookedUpAt)
+                },
+                studies = dao.getAllStudiesSync().map {
+                    BackupStudy(
+                        it.title, it.passageRef, it.passageText, it.authorAndAudience,
+                        it.historicalContext, it.originalWordsJson, it.crossReferences,
+                        it.centralIdea, it.aboutGod, it.timelessPrinciple, it.introduction,
+                        it.outlinePointsJson, it.application, it.prayerCall,
+                        it.targetMinutes, it.createdAt, it.updatedAt
+                    )
                 }
             )
             val encoded = json.encodeToString(payload)
@@ -331,6 +363,7 @@ class ExportBackupManager(
                 dao.clearActivityDays()
                 dao.clearMedals()
                 dao.clearGlossaryLookups()
+                dao.clearStudies()
 
                 dao.insertHighlights(payload.highlights.map {
                     HighlightEntity(it.verseKey, it.bookId, it.bookName, it.chapter, it.verse, it.colorKey, it.verseText, it.createdAt)
@@ -358,6 +391,15 @@ class ExportBackupManager(
                 })
                 dao.insertGlossaryLookups(payload.glossaryLookups.map {
                     GlossaryLookupEntity(it.termId, it.lookedUpAt)
+                })
+                dao.insertStudies(payload.studies.map {
+                    StudyEntity(
+                        0L, it.title, it.passageRef, it.passageText, it.authorAndAudience,
+                        it.historicalContext, it.originalWordsJson, it.crossReferences,
+                        it.centralIdea, it.aboutGod, it.timelessPrinciple, it.introduction,
+                        it.outlinePointsJson, it.application, it.prayerCall,
+                        it.targetMinutes, it.createdAt, it.updatedAt
+                    )
                 })
             }
 

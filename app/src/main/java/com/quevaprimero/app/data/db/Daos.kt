@@ -220,4 +220,26 @@ interface UserDataDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGlossaryLookups(items: List<GlossaryLookupEntity>)
+
+    // Studies & Sermons (Exégesis, Hermenéutica y Homilética)
+    @Query("SELECT * FROM studies ORDER BY updatedAt DESC")
+    fun observeStudies(): Flow<List<StudyEntity>>
+
+    @Query("SELECT * FROM studies ORDER BY updatedAt DESC")
+    suspend fun getAllStudiesSync(): List<StudyEntity>
+
+    @Query("SELECT * FROM studies WHERE id = :id")
+    suspend fun getStudyById(id: Long): StudyEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudy(study: StudyEntity): Long
+
+    @Query("DELETE FROM studies WHERE id = :id")
+    suspend fun deleteStudy(id: Long)
+
+    @Query("DELETE FROM studies")
+    suspend fun clearStudies()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStudies(items: List<StudyEntity>)
 }

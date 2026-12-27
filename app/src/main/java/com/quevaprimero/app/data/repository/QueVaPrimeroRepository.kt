@@ -84,6 +84,23 @@ class QueVaPrimeroRepository(
 
     fun observeGlossaryLookups() = userDao.observeGlossaryLookups()
 
+    fun observeStudies() = userDao.observeStudies()
+
+    suspend fun getStudyById(id: Long) = withContext(Dispatchers.IO) {
+        userDao.getStudyById(id)
+    }
+
+    suspend fun saveStudy(study: com.quevaprimero.app.data.db.StudyEntity): Pair<Long, List<MedalDefinition>> =
+        withContext(Dispatchers.IO) {
+            val id = userDao.upsertStudy(study.copy(updatedAt = System.currentTimeMillis()))
+            val medals = evaluateMedals()
+            id to medals
+        }
+
+    suspend fun deleteStudy(id: Long) = withContext(Dispatchers.IO) {
+        userDao.deleteStudy(id)
+    }
+
     suspend fun toggleHighlight(verse: VerseEntity, color: HighlightColor?): List<MedalDefinition> =
         withContext(Dispatchers.IO) {
             if (color == null) {
@@ -309,6 +326,7 @@ class QueVaPrimeroRepository(
         val quizzes = userDao.getAllQuizAnswersSync()
         val days = userDao.getAllActivityDaysSync()
         val lookups = userDao.getGlossaryLookupsSync()
+        val studies = userDao.getAllStudiesSync()
         val snapshot = prefs.getSnapshot()
 
         fun stageChaptersDone(stageNum: Int): Int {
@@ -359,7 +377,9 @@ class QueVaPrimeroRepository(
             "quick_mind" to (thoughts.size >= 5),
             "quiz_master" to (quizzes.size >= 5),
             "ot_explorer" to (otTouched >= 1),
-            "full_bible" to (nonPlanBooksTouched >= 3)
+            "full_bible" to (nonPlanBooksTouched >= 3),
+            "exegete" to (studies.isNotEmpty()),
+            "preacher" to (studies.size >= 3)
         )
 
         val newlyUnlocked = mutableListOf<MedalDefinition>()

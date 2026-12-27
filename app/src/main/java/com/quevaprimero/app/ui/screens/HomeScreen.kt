@@ -67,6 +67,7 @@ fun HomeScreen(
     progressList: List<ReadingProgressEntity>,
     activityDays: List<ActivityDayEntity>,
     unlockedMedalCount: Int,
+    studiesCount: Int,
     isComeback: Boolean,
     onContinueReading: (String, Int, Int, Int?) -> Unit,
     onShuffleDailyVerse: () -> Unit,
@@ -75,6 +76,7 @@ fun HomeScreen(
     onOpenGlossary: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPlan: () -> Unit,
+    onOpenWorkshop: () -> Unit,
     onOpenCelebration: () -> Unit,
     onToggleKindle: (Boolean) -> Unit
 ) {
@@ -353,6 +355,37 @@ fun HomeScreen(
                                 Icon(Icons.Default.Share, contentDescription = "Compartir tarjeta PNG", modifier = Modifier.size(18.dp))
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Taller de Estudio y Prédica (Exégesis, Hermenéutica, Homilética + Modo Púlpito)
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenWorkshop() },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🔎", style = MaterialTheme.typography.headlineSmall)
+                    Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                        Text(
+                            if (studiesCount > 0) "Taller de Estudio y Prédica ($studiesCount)"
+                            else "Taller de Estudio y Prédica",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            "Exégesis, Hermenéutica, Homilética, Modo Púlpito y compartir en PDF / WhatsApp",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
                     }
                 }
             }

@@ -1105,6 +1105,20 @@ object StudyPlanCatalog {
             promiseRef = "Josué 1:9", promiseBookId = "JOS", promiseChapter = 1, promiseVerse = 9,
             promiseText = "No te olvides lo que te dije: ¡Sé fuerte! ¡Sé valiente! ¡No tengas miedo! ¡No te desanimes! Porque el Señor tu Dios estará contigo dondequiera que vayas.",
             hopeNote = "Dondequiera que camines, la promesa de Su presencia constante camina contigo."
+        ),
+        MedalDefinition(
+            id = "exegete", title = "Estudiante Fiel", subtitle = "Creaste tu primer estudio de Exégesis, Hermenéutica y Homilética",
+            category = MedalCategory.DEPTH, emoji = "🔎", targetCount = 1,
+            promiseRef = "Santiago 1:5", promiseBookId = "JAS", promiseChapter = 1, promiseVerse = 5,
+            promiseText = "Si alguno de ustedes carece de sabiduría, pídasela a Dios, y él se la dará, pues Dios da a todos generosamente y sin reproche.",
+            hopeNote = "Al escudriñar las Escrituras con humildad, Dios promete dar sabiduría generosamente."
+        ),
+        MedalDefinition(
+            id = "preacher", title = "Sembrador de la Palabra", subtitle = "Preparaste 3 estudios o prédicas para compartir con otros",
+            category = MedalCategory.DEPTH, emoji = "🎙️", targetCount = 3,
+            promiseRef = "Mateo 28:20", promiseBookId = "MAT", promiseChapter = 28, promiseVerse = 20,
+            promiseText = "Enséñenles a obedecer todo lo que les he ordenado. Y estén seguros de esto: Yo estaré siempre con ustedes, hasta el fin de los tiempos.",
+            hopeNote = "Nunca compartes la Palabra solo: Jesús mismo promete acompañarte siempre."
         )
     )
 }
