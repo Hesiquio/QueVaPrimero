@@ -242,8 +242,13 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    val heroTitle = if (prefs.microBlocksEnabled && prefs.lastUnitIndex > 0) {
+                        "${currentBook.name} ${prefs.lastChapter} · Parte ${prefs.lastUnitIndex + 1}"
+                    } else {
+                        "${currentBook.name} ${prefs.lastChapter}"
+                    }
                     Text(
-                        text = "${currentBook.name} ${prefs.lastChapter}",
+                        text = heroTitle,
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

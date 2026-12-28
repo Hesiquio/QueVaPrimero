@@ -279,6 +279,82 @@ class QueVaPrimeroRepository(
         QueVaPrimeroWidgetUpdater.requestUpdate(context)
     }
 
+    /**
+     * If the given guided-plan position is already marked completed, advances the persisted
+     * "Continuar donde me quedé" pointer (and home widget) to the next uncompleted unit/chapter.
+     */
+    suspend fun advanceLastPositionIfCompleted(
+        bookId: String,
+        chapter: Int,
+        unitIndex: Int,
+        totalUnitsInChapter: Int
+    ): com.quevaprimero.app.data.seed.GuidedPlanTarget? = withContext(Dispatchers.IO) {
+        if (!StudyPlanCatalog.isInGuidedPlan(bookId)) return@withContext null
+        val allProgress = userDao.getAllProgressSync()
+        val completedUnitIds = allProgress.map { it.unitId }.toSet()
+        val completedChapters = allProgress
+            .filter { StudyPlanCatalog.isInGuidedPlan(it.bookId) }
+            .map { "${it.bookId}:${it.chapter}" }
+            .toSet()
+
+        val isDone = ("$bookId:$chapter:$unitIndex" in completedUnitIds) ||
+            (totalUnitsInChapter <= 1 && "$bookId:$chapter" in completedChapters)
+        if (!isDone) return@withContext null
+
+        val next = StudyPlanCatalog.nextUncompletedTarget(
+            fromBookId = bookId,
+            fromChapter = chapter,
+            fromUnitIndex = unitIndex,
+            totalUnitsInChapter = totalUnitsInChapter.coerceAtLeast(1),
+            completedUnitIds = completedUnitIds,
+            completedChapters = completedChapters
+        )
+        if (next != null) {
+            prefs.updateLastPosition(next.bookId, next.chapter, next.unitIndex, 1)
+            QueVaPrimeroWidgetUpdater.requestUpdate(context)
+        }
+        next
+    }
+
+    /**
+     * Saves the opened guided-plan chapter as "Continuar donde me quedé" only if it is NOT
+     * already completed (or if the entire 124-chapter plan is already completed), so revisiting
+     * an older finished chapter to review a note never rewinds the user's progress pointer.
+     */
+    suspend fun saveGuidedLastPositionIfEligible(
+        bookId: String,
+        chapter: Int,
+        unitIndex: Int,
+        totalUnitsInChapter: Int,
+        firstVerse: Int
+    ) = withContext(Dispatchers.IO) {
+        if (!StudyPlanCatalog.isInGuidedPlan(bookId)) return@withContext
+        val allProgress = userDao.getAllProgressSync()
+        val completedUnitIds = allProgress.map { it.unitId }.toSet()
+        val completedChapters = allProgress
+            .filter { StudyPlanCatalog.isInGuidedPlan(it.bookId) }
+            .map { "${it.bookId}:${it.chapter}" }
+            .toSet()
+
+        val isDone = ("$bookId:$chapter:$unitIndex" in completedUnitIds) ||
+            (totalUnitsInChapter <= 1 && "$bookId:$chapter" in completedChapters)
+        val totalPlanChapters = StudyPlanCatalog.books.sumOf { it.chapters }
+        if (!isDone || completedChapters.size >= totalPlanChapters) {
+            prefs.updateLastPosition(bookId, chapter, unitIndex, firstVerse)
+            QueVaPrimeroWidgetUpdater.requestUpdate(context)
+        }
+    }
+
+    suspend fun setLastPositionAndRefreshWidget(
+        bookId: String,
+        chapter: Int,
+        unitIndex: Int,
+        verseNumber: Int = 1
+    ) = withContext(Dispatchers.IO) {
+        prefs.updateLastPosition(bookId, chapter, unitIndex, verseNumber)
+        QueVaPrimeroWidgetUpdater.requestUpdate(context)
+    }
+
     suspend fun searchAll(rawQuery: String, scope: SearchScope = SearchScope.ALL): SearchResults =
         withContext(Dispatchers.IO) {
             val q = rawQuery.trim()

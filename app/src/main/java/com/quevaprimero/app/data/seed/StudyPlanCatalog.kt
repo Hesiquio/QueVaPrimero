@@ -1121,4 +1121,66 @@ object StudyPlanCatalog {
             hopeNote = "Nunca compartes la Palabra solo: Jesús mismo promete acompañarte siempre."
         )
     )
+
+    /**
+     * Finds the next uncompleted reading target in the guided plan starting right after
+     * (fromBookId, fromChapter, fromUnitIndex).
+     * - First checks remaining micro-block units in the same chapter.
+     * - Next scans forward through the remaining chapters/books in [books] for the first
+     *   chapter not yet in [completedChapters] ("bookId:chapter").
+     * - If all subsequent chapters are already completed, wraps around from the start of
+     *   the plan to locate the first uncompleted chapter.
+     * - Returns null if all 124 guided plan chapters are completed.
+     */
+    fun nextUncompletedTarget(
+        fromBookId: String,
+        fromChapter: Int,
+        fromUnitIndex: Int,
+        totalUnitsInChapter: Int,
+        completedUnitIds: Set<String>,
+        completedChapters: Set<String>
+    ): GuidedPlanTarget? {
+        if (!isInGuidedPlan(fromBookId)) return null
+
+        for (u in (fromUnitIndex + 1) until totalUnitsInChapter) {
+            if ("$fromBookId:$fromChapter:$u" !in completedUnitIds) {
+                return GuidedPlanTarget(fromBookId, fromChapter, u)
+            }
+        }
+
+        val orderedChapters = buildList {
+            for (book in books) {
+                for (ch in 1..book.chapters) {
+                    add(book.id to ch)
+                }
+            }
+        }
+
+        val currentIdx = orderedChapters.indexOfFirst { it.first == fromBookId && it.second == fromChapter }
+        if (currentIdx >= 0) {
+            for (i in (currentIdx + 1) until orderedChapters.size) {
+                val (bId, ch) = orderedChapters[i]
+                if ("$bId:$ch" !in completedChapters) {
+                    return GuidedPlanTarget(bId, ch, 0)
+                }
+            }
+            for (i in 0 until currentIdx) {
+                val (bId, ch) = orderedChapters[i]
+                if ("$bId:$ch" !in completedChapters) {
+                    return GuidedPlanTarget(bId, ch, 0)
+                }
+            }
+        } else {
+            val first = orderedChapters.firstOrNull { "${it.first}:${it.second}" !in completedChapters }
+            if (first != null) return GuidedPlanTarget(first.first, first.second, 0)
+        }
+        return null
+    }
 }
+
+data class GuidedPlanTarget(
+    val bookId: String,
+    val chapter: Int,
+    val unitIndex: Int = 0
+)
+

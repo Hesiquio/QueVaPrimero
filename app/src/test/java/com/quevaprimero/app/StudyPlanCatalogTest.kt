@@ -184,4 +184,70 @@ class StudyPlanCatalogTest {
         assertFalse(com.quevaprimero.app.audio.AmbientMusicManager.isSupportedAudioFile("foto.jpg", "image/jpeg"))
         assertEquals("Sublime Gracia", com.quevaprimero.app.audio.AmbientMusicManager.stripAudioExtension("Sublime Gracia.mp3"))
     }
+
+    @Test
+    fun nextUncompletedTargetAdvancesAcrossChaptersBooksAndMicroBlocks() {
+        // Sequential chapter advance: 1 Juan 1 -> 1 Juan 2
+        val after1Jn1 = StudyPlanCatalog.nextUncompletedTarget(
+            fromBookId = "1JN",
+            fromChapter = 1,
+            fromUnitIndex = 0,
+            totalUnitsInChapter = 1,
+            completedUnitIds = setOf("1JN:1:0"),
+            completedChapters = setOf("1JN:1")
+        )
+        assertEquals("1JN", after1Jn1?.bookId)
+        assertEquals(2, after1Jn1?.chapter)
+        assertEquals(0, after1Jn1?.unitIndex)
+
+        // Book boundary transition: 1 Juan 5 -> 2 Juan 1
+        val after1Jn5 = StudyPlanCatalog.nextUncompletedTarget(
+            fromBookId = "1JN",
+            fromChapter = 5,
+            fromUnitIndex = 0,
+            totalUnitsInChapter = 1,
+            completedUnitIds = setOf("1JN:5:0"),
+            completedChapters = setOf("1JN:1", "1JN:2", "1JN:3", "1JN:4", "1JN:5")
+        )
+        assertEquals("2JN", after1Jn5?.bookId)
+        assertEquals(1, after1Jn5?.chapter)
+
+        // Micro-block advance within same chapter: Juan 1 Part 1 -> Juan 1 Part 2
+        val nextMicroBlock = StudyPlanCatalog.nextUncompletedTarget(
+            fromBookId = "JHN",
+            fromChapter = 1,
+            fromUnitIndex = 0,
+            totalUnitsInChapter = 3,
+            completedUnitIds = setOf("JHN:1:0"),
+            completedChapters = setOf("JHN:1")
+        )
+        assertEquals("JHN", nextMicroBlock?.bookId)
+        assertEquals(1, nextMicroBlock?.chapter)
+        assertEquals(1, nextMicroBlock?.unitIndex)
+
+        // Skips already-completed chapters (1 Juan 2 already done -> jump to 1 Juan 3)
+        val skipAlreadyDone = StudyPlanCatalog.nextUncompletedTarget(
+            fromBookId = "1JN",
+            fromChapter = 1,
+            fromUnitIndex = 0,
+            totalUnitsInChapter = 1,
+            completedUnitIds = setOf("1JN:1:0", "1JN:2:0"),
+            completedChapters = setOf("1JN:1", "1JN:2")
+        )
+        assertEquals("1JN", skipAlreadyDone?.bookId)
+        assertEquals(3, skipAlreadyDone?.chapter)
+
+        // All 124 chapters completed -> returns null
+        val allChapters = StudyPlanCatalog.books.flatMap { b -> (1..b.chapters).map { "${b.id}:$it" } }.toSet()
+        val allDone = StudyPlanCatalog.nextUncompletedTarget(
+            fromBookId = "ACT",
+            fromChapter = 28,
+            fromUnitIndex = 0,
+            totalUnitsInChapter = 1,
+            completedUnitIds = setOf("ACT:28:0"),
+            completedChapters = allChapters
+        )
+        assertEquals(null, allDone)
+    }
 }
+

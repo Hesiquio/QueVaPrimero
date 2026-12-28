@@ -262,6 +262,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             BibleAssetLoader.ensureSeeded(app, app.database)
             repo.prefs.ensurePaginationDecoupledOnce()
+            val initialSnap = repo.prefs.getSnapshot()
+            val initialVerses = repo.getChapterVerses(initialSnap.lastBookId, initialSnap.lastChapter)
+            val initialTotalUnits = StudyPlanCatalog.buildUnitsForChapter(
+                bookId = initialSnap.lastBookId,
+                chapter = initialSnap.lastChapter,
+                verseCount = initialVerses.size.coerceAtLeast(1),
+                microBlocksEnabled = initialSnap.microBlocksEnabled
+            ).size.coerceAtLeast(1)
+            repo.advanceLastPositionIfCompleted(
+                bookId = initialSnap.lastBookId,
+                chapter = initialSnap.lastChapter,
+                unitIndex = initialSnap.lastUnitIndex,
+                totalUnitsInChapter = initialTotalUnits
+            )
             val snap = repo.prefs.getSnapshot()
             val today = LocalDate.now().toEpochDay()
             val comeback = repo.prefs.recordAppOpen(today)
@@ -372,7 +386,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         tts.stop()
         viewModelScope.launch {
             val baseVerses = repo.getChapterVerses(bookId, chapter)
-            val activeTr = repo.prefs.getSnapshot().activeTranslationId
+            val snapPrefs = repo.prefs.getSnapshot()
+            val activeTr = snapPrefs.activeTranslationId
             val finalVerses = if (activeTr != "spa_vbl" && packManager.isPackInstalled(activeTr)) {
                 val altMap = packManager.getChapterVersesFromPack(activeTr, bookId, chapter)
                 if (altMap.isNotEmpty()) {
@@ -382,10 +397,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             _chapterVerses.value = finalVerses
             _readerPosition.value = ReaderPosition(bookId, chapter, unitIndex, targetVerse)
-            // Save reading position for Home "Continuar donde me quedé" when reading guided plan books
+            // Save reading position for Home "Continuar donde me quedé" when reading guided plan books,
+            // without rewinding backward when revisiting an already-completed chapter.
             if (savePosition && StudyPlanCatalog.isInGuidedPlan(bookId)) {
                 val firstVerse = targetVerse ?: finalVerses.firstOrNull()?.verse ?: 1
-                repo.prefs.updateLastPosition(bookId, chapter, unitIndex, firstVerse)
+                val totalUnits = StudyPlanCatalog.buildUnitsForChapter(
+                    bookId = bookId,
+                    chapter = chapter,
+                    verseCount = finalVerses.size.coerceAtLeast(1),
+                    microBlocksEnabled = snapPrefs.microBlocksEnabled
+                ).size.coerceAtLeast(1)
+                repo.saveGuidedLastPositionIfEligible(
+                    bookId = bookId,
+                    chapter = chapter,
+                    unitIndex = unitIndex,
+                    totalUnitsInChapter = totalUnits,
+                    firstVerse = firstVerse
+                )
             }
         }
     }
@@ -542,25 +570,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleCurrentUnitComplete(onPlanCompleted: () -> Unit = {}) {
         val st = readerState.value
+        val totalUnits = st.unitsInChapter.size.coerceAtLeast(1)
         viewModelScope.launch {
             if (st.isCurrentUnitCompleted) {
                 repo.unmarkUnitCompleted(
                     bookId = st.bookId,
                     chapter = st.chapter,
                     unitIndex = st.unitIndex,
-                    totalUnitsInChapter = st.unitsInChapter.size.coerceAtLeast(1)
+                    totalUnitsInChapter = totalUnits
                 )
+                if (StudyPlanCatalog.isInGuidedPlan(st.bookId)) {
+                    repo.setLastPositionAndRefreshWidget(st.bookId, st.chapter, st.unitIndex, 1)
+                }
                 _toastEvents.tryEmit("Lectura desmarcada")
             } else {
                 val unlocked = repo.markUnitCompleted(
                     bookId = st.bookId,
                     chapter = st.chapter,
                     unitIndex = st.unitIndex,
-                    totalUnitsInChapter = st.unitsInChapter.size.coerceAtLeast(1)
+                    totalUnitsInChapter = totalUnits
+                )
+                val nextTarget = repo.advanceLastPositionIfCompleted(
+                    bookId = st.bookId,
+                    chapter = st.chapter,
+                    unitIndex = st.unitIndex,
+                    totalUnitsInChapter = totalUnits
                 )
                 emitMedals(unlocked)
                 if (unlocked.any { it.id == "plan_complete" }) {
                     onPlanCompleted()
+                } else if (nextTarget != null) {
+                    val nextLabel = if (nextTarget.bookId == st.bookId && nextTarget.chapter == st.chapter) {
+                        "Parte ${nextTarget.unitIndex + 1}"
+                    } else {
+                        "${StudyPlanCatalog.getBook(nextTarget.bookId).name} ${nextTarget.chapter}"
+                    }
+                    _toastEvents.tryEmit("¡Lectura completada! Siguiente: $nextLabel ✓")
                 } else {
                     _toastEvents.tryEmit("¡Lectura completada! Gran paso hoy.")
                 }
@@ -717,6 +762,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val res = backupManager.importJsonBackupFromUri(uri)
             if (res.isSuccess) {
                 _toastEvents.tryEmit(res.getOrNull() ?: "Copia restaurada ✓")
+                val restoredSnap = repo.prefs.getSnapshot()
+                val restoredVerses = repo.getChapterVerses(restoredSnap.lastBookId, restoredSnap.lastChapter)
+                val restoredTotalUnits = StudyPlanCatalog.buildUnitsForChapter(
+                    bookId = restoredSnap.lastBookId,
+                    chapter = restoredSnap.lastChapter,
+                    verseCount = restoredVerses.size.coerceAtLeast(1),
+                    microBlocksEnabled = restoredSnap.microBlocksEnabled
+                ).size.coerceAtLeast(1)
+                repo.advanceLastPositionIfCompleted(
+                    bookId = restoredSnap.lastBookId,
+                    chapter = restoredSnap.lastChapter,
+                    unitIndex = restoredSnap.lastUnitIndex,
+                    totalUnitsInChapter = restoredTotalUnits
+                )
                 val snap = repo.prefs.getSnapshot()
                 openReading(snap.lastBookId, snap.lastChapter, snap.lastUnitIndex, savePosition = false)
             } else {
