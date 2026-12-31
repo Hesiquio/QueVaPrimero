@@ -42,7 +42,7 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div>
-          <p class="eyebrow">App gratuita para Android · Código abierto</p>
+          <p class="eyebrow">App gratuita para Android, iPhone y Web · Código abierto</p>
           <h1 id="hero-title">QueVaPrimero</h1>
           <p class="hero-motto">«Dios antes que todo.»</p>
           <p class="hero-lead">
@@ -55,14 +55,16 @@
               data-track-download
               href="https://github.com/Hesiquio/QueVaPrimero/releases/download/v1.4.3/QueVaPrimero-v1.4.3-release.apk"
             >
-              Descargar APK gratis (<span data-latest-version>v1.4.3</span>)
+              Descargar para Android (<span data-latest-version>v1.4.3</span>)
             </a>
-            <a class="btn btn-secondary" href="#descarga">Cómo instalar</a>
+            <a class="btn btn-gold" id="hero-pwa-btn" data-track-pwa href="./app/">
+              Abrir / Instalar en iPhone y Web
+            </a>
           </div>
           <ul class="hero-meta">
-            <li>Android 8.0 o superior</li>
-            <li><span data-apk-size>4.3 MB</span> · 100% sin conexión</li>
-            <li>Sin cuentas ni publicidad</li>
+            <li>Android 8.0+ (APK)</li>
+            <li>iPhone / iPad / PC (App Web Offline)</li>
+            <li>100% gratis y sin publicidad</li>
           </ul>
         </div>
 
@@ -248,6 +250,40 @@
               </li>
             </ol>
           </div>
+        </div>
+
+        <div class="download-panel" id="iphone" style="margin-top:22px;">
+          <div class="download-top" style="border-bottom:none;padding-bottom:0;">
+            <div class="download-info">
+              <h2>¿Usas iPhone, iPad o computadora? (App Web Offline)</h2>
+              <p class="download-version-line">
+                Gratis · Sin App Store · 100% offline · Compatible con respaldos <code>.qvp.json</code> de Android
+              </p>
+              <p>
+                Puedes abrir QueVaPrimero directamente en Safari e instalarla en tu pantalla de inicio con su ícono oficial y pantalla completa. Incluye la Biblia completa (66 libros), el Plan Empezar por Jesús, Modo Libro AMOLED, notas, 20 medallas, música ambiental offline y el Taller de Prédica con Modo Púlpito.
+              </p>
+            </div>
+            <div class="download-cta-col">
+              <a class="btn btn-gold" id="iphone-pwa-btn" data-track-pwa href="./app/">
+                Abrir QueVaPrimero para iPhone / Web
+              </a>
+            </div>
+          </div>
+
+          <ol class="install-steps" style="margin-top:20px;">
+            <li>
+              <strong>1. Abre la app en Safari</strong>
+              Toca el botón dorado de arriba desde Safari en tu iPhone o iPad.
+            </li>
+            <li>
+              <strong>2. Toca Compartir (⬆️)</strong>
+              En la barra inferior de Safari, selecciona <em>«Agregar a pantalla de inicio»</em>.
+            </li>
+            <li>
+              <strong>3. Úsala 100% offline</strong>
+              Aparecerá con el ícono de QueVaPrimero en tu inicio y guardará toda la Biblia en tu teléfono.
+            </li>
+          </ol>
         </div>
       </div>
     </section>

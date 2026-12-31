@@ -49,6 +49,18 @@
         }
       });
     });
+
+    document.querySelectorAll('[data-track-pwa]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+          window.goatcounter.count({
+            path: 'clic-abrir-pwa-iphone',
+            title: 'Abrir PWA iPhone / Web',
+            event: true,
+          });
+        }
+      });
+    });
   }
 
   // 2. Copy SHA-256 fingerprint helper
