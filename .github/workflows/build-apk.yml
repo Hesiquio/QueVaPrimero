@@ -5,12 +5,43 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      attach_tag:
+        description: 'Optional existing tag (e.g. v1.4.3) to attach its prebuilt signed APK from releases/ directly'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
 
 jobs:
+  attach-prebuilt:
+    if: github.event_name == 'workflow_dispatch' && inputs.attach_tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify prebuilt APK exists
+        env:
+          ATTACH_TAG: ${{ inputs.attach_tag }}
+        run: |
+          APK_PATH="releases/QueVaPrimero-${ATTACH_TAG}-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "APK not found at $APK_PATH"
+            exit 1
+          fi
+          ls -lh "$APK_PATH"
+
+      - name: Attach signed APK asset to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.attach_tag }}
+          files: releases/QueVaPrimero-${{ inputs.attach_tag }}-release.apk
+
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.attach_tag == ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -26,20 +57,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Configure release signing keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > quevaprimero-release.jks
-          cat <<EOF > release-signing.properties
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > quevaprimero-release.jks
+            cat <<EOF > release-signing.properties
           storeFile=quevaprimero-release.jks
           storePassword=$KEYSTORE_PASSWORD
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
           EOF
+          else
+            echo "No KEYSTORE_BASE64 secret configured; building unsigned release."
+          fi
 
       - name: Run unit tests & build Release APK
         run: ./gradlew test assembleRelease
