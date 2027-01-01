@@ -771,8 +771,8 @@ body[data-theme="AMOLED"] .progress-fill {
   border: 1px solid var(--border);
 }
 
-/* Bottom Tab Bar */
-.bottom-tabs {
+/* Bottom Dock (Mini Music Bar + Bottom Tab Bar) */
+.bottom-dock {
   position: fixed;
   left: 0;
   right: 0;
@@ -780,7 +780,64 @@ body[data-theme="AMOLED"] .progress-fill {
   z-index: 30;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
+  padding-bottom: env(safe-area-inset-bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.global-music-bar {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.global-music-info {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.global-music-title {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.global-music-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.global-music-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.app-main.has-music {
+  padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 78px);
+}
+
+.bottom-tabs {
+  width: 100%;
+  padding: 6px 8px;
   display: flex;
   justify-content: center;
 }

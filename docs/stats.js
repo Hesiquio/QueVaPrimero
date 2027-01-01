@@ -1,7 +1,7 @@
 (() => {
   const REPO = 'Hesiquio/QueVaPrimero';
   const GOATCOUNTER_SITE = 'https://hesiquio.goatcounter.com';
-  const FALLBACK_TAG = 'v1.4.3';
+  const FALLBACK_TAG = 'v1.4.4';
   const FALLBACK_RAW_APK = `https://github.com/${REPO}/raw/${FALLBACK_TAG}/releases/QueVaPrimero-${FALLBACK_TAG}-release.apk`;
   const FALLBACK_ASSET_APK = `https://github.com/${REPO}/releases/download/${FALLBACK_TAG}/QueVaPrimero-${FALLBACK_TAG}-release.apk`;
 

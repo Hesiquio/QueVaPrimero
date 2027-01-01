@@ -1819,7 +1819,8 @@
     `;
   }
 
-  function renderBottomTabs() {
+  function renderBottomDock() {
+    const au = AUDIO.getState();
     const tabs = [
       { id: 'HOME', ico: '🏠', label: 'Inicio' },
       { id: 'PLAN', ico: '🗺️', label: 'Plan' },
@@ -1827,17 +1828,35 @@
       { id: 'NOTEBOOK', ico: '📝', label: 'Cuaderno' },
       { id: 'MEDALS', ico: '🏅', label: 'Medallas' },
     ];
-    return `
-      <nav class="bottom-tabs" aria-label="Navegación de la aplicación">
-        <div class="bottom-tabs-inner">
-          ${tabs.map((t) => `
-            <button class="tab-btn ${ui.view === t.id ? 'active' : ''}" data-nav-tab="${t.id}">
-              <span class="tab-ico">${t.ico}</span>
-              <span>${t.label}</span>
-            </button>
-          `).join('')}
+    const musicBar = au.activeTrack
+      ? `
+        <div class="global-music-bar">
+          <button class="global-music-info" id="btn-global-music-open">
+            <span class="global-music-title">🎵 ${esc(au.activeTrack.title)}</span>
+            <span class="global-music-sub">${au.isPlaying ? 'Sonando · toca para elegir pista' : 'En pausa · toca para elegir pista'}</span>
+          </button>
+          <div class="global-music-actions">
+            <button class="btn btn-primary btn-sm" id="btn-global-music-toggle" aria-label="${au.isPlaying ? 'Pausar música' : 'Reanudar música'}">${au.isPlaying ? '⏸' : '▶'}</button>
+            <button class="btn btn-outline btn-sm" id="btn-global-music-stop" aria-label="Detener música">✕</button>
+          </div>
         </div>
-      </nav>
+      `
+      : '';
+
+    return `
+      <div class="bottom-dock">
+        ${musicBar}
+        <nav class="bottom-tabs" aria-label="Navegación de la aplicación">
+          <div class="bottom-tabs-inner">
+            ${tabs.map((t) => `
+              <button class="tab-btn ${ui.view === t.id ? 'active' : ''}" data-nav-tab="${t.id}">
+                <span class="tab-ico">${t.ico}</span>
+                <span>${t.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </nav>
+      </div>
     `;
   }
 
@@ -1848,6 +1867,7 @@
     if (!appEl) return;
 
     const showTabs = ui.view !== 'READER' && ui.view !== 'PULPIT';
+    const hasGlobalMusic = showTabs && Boolean(AUDIO.getState().activeTrack);
     let content = '';
     if (ui.view === 'HOME') content = renderHome();
     else if (ui.view === 'PLAN') content = renderPlan();
@@ -1858,14 +1878,19 @@
     else if (ui.view === 'PULPIT') content = renderPulpit();
 
     appEl.innerHTML = `
-      <main class="app-main ${showTabs ? '' : 'no-tabs'}">${content}</main>
-      ${showTabs ? renderBottomTabs() : ''}
+      <main class="app-main ${showTabs ? '' : 'no-tabs'} ${hasGlobalMusic ? 'has-music' : ''}">${content}</main>
+      ${showTabs ? renderBottomDock() : ''}
     `;
 
     bindEvents(appEl);
   }
 
   function bindEvents(root) {
+    // Persistent global mini music bar
+    document.getElementById('btn-global-music-open')?.addEventListener('click', () => openSheet('MUSIC'));
+    document.getElementById('btn-global-music-toggle')?.addEventListener('click', () => { AUDIO.togglePlayPause(); render(); });
+    document.getElementById('btn-global-music-stop')?.addEventListener('click', () => { AUDIO.stopMusic(); render(); });
+
     // Bottom tabs
     root.querySelectorAll('[data-nav-tab]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -2115,7 +2140,7 @@
     });
 
     AUDIO.subscribe(() => {
-      if (ui.view === 'READER' || ui.view === 'HOME') render();
+      if (ui.view !== 'PULPIT') render();
     });
 
     try {
