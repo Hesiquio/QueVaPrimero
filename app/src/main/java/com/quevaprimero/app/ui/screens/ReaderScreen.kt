@@ -327,69 +327,115 @@ fun ReaderScreen(
         contentWindowInsets = if (shouldHideBars) WindowInsets(0) else WindowInsets.safeDrawing,
         topBar = {
             if (!shouldHideBars || chromeVisible) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = palette.surface,
-                        titleContentColor = palette.textPrimary,
-                        navigationIconContentColor = palette.textPrimary,
-                        actionIconContentColor = palette.textPrimary
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                        }
-                    },
-                    title = {
-                        Column {
-                            Text(
-                                text = "${book.name} ${state.chapter}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = currentUnit?.let { "⏱️ ${it.estimatedMinutes} min · $activeTranslationLabel" } ?: activeTranslationLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = {
-                            if (musicState.currentTrackId != null) {
-                                showMusicControls = !showMusicControls
-                            } else {
-                                onOpenMusicLibrary()
+                Column(modifier = Modifier.background(palette.surface)) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = palette.surface,
+                            titleContentColor = palette.textPrimary,
+                            navigationIconContentColor = palette.textPrimary,
+                            actionIconContentColor = palette.textPrimary
+                        ),
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                             }
-                        }) {
-                            Icon(
-                                Icons.Default.MusicNote,
-                                contentDescription = "Ambiente musical",
-                                tint = if (musicState.isPlaying || showMusicControls) palette.accent else palette.textPrimary
+                        },
+                        title = {
+                            Column {
+                                Text(
+                                    text = "${book.name} ${state.chapter}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = currentUnit?.let { "⏱️ ${it.estimatedMinutes} min · $activeTranslationLabel" } ?: activeTranslationLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = {
+                                if (musicState.currentTrackId != null) {
+                                    showMusicControls = !showMusicControls
+                                } else {
+                                    onOpenMusicLibrary()
+                                }
+                            }) {
+                                Icon(
+                                    Icons.Default.MusicNote,
+                                    contentDescription = "Ambiente musical",
+                                    tint = if (musicState.isPlaying || showMusicControls) palette.accent else palette.textPrimary
+                                )
+                            }
+                            IconButton(onClick = { showTtsControls = !showTtsControls }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = "Audio lectura offline",
+                                    tint = if (ttsState.isPlaying || showTtsControls) palette.accent else palette.textPrimary
+                                )
+                            }
+                            IconButton(onClick = { onToggleKindle(!prefs.kindleModeEnabled) }) {
+                                Icon(
+                                    Icons.Default.BatteryChargingFull,
+                                    contentDescription = "Modo Libro ahorro de batería",
+                                    tint = if (prefs.kindleModeEnabled) palette.accent else palette.textPrimary
+                                )
+                            }
+                            IconButton(onClick = { showAppearanceSheet = true }) {
+                                Icon(Icons.Default.FormatSize, contentDescription = "Tipografía, Modo Libro y Enfoque")
+                            }
+                        }
+                    )
+                    HorizontalDivider(color = palette.textSecondary.copy(alpha = 0.14f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = onPrevUnit,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "← Anterior",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textSecondary,
+                                fontWeight = FontWeight.Medium
                             )
                         }
-                        IconButton(onClick = { showTtsControls = !showTtsControls }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "Audio lectura offline",
-                                tint = if (ttsState.isPlaying || showTtsControls) palette.accent else palette.textPrimary
+                        Text(
+                            text = if (state.isCurrentUnitCompleted) {
+                                "✓ Cap. ${state.chapter}/${book.chapters}"
+                            } else {
+                                "Cap. ${state.chapter} / ${book.chapters}"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (state.isCurrentUnitCompleted) palette.accent else palette.textSecondary,
+                            fontWeight = if (state.isCurrentUnitCompleted) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        TextButton(
+                            onClick = onNextUnit,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "Siguiente →",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.accent,
+                                fontWeight = FontWeight.SemiBold
                             )
-                        }
-                        IconButton(onClick = { onToggleKindle(!prefs.kindleModeEnabled) }) {
-                            Icon(
-                                Icons.Default.BatteryChargingFull,
-                                contentDescription = "Modo Libro ahorro de batería",
-                                tint = if (prefs.kindleModeEnabled) palette.accent else palette.textPrimary
-                            )
-                        }
-                        IconButton(onClick = { showAppearanceSheet = true }) {
-                            Icon(Icons.Default.FormatSize, contentDescription = "Tipografía, Modo Libro y Enfoque")
                         }
                     }
-                )
+                    HorizontalDivider(color = palette.textSecondary.copy(alpha = 0.14f))
+                }
             }
         },
         floatingActionButton = {

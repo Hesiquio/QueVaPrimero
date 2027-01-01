@@ -1700,29 +1700,35 @@
     const existingQuiz = guide.quiz ? state.quizzes[guide.quiz.key] : null;
 
     return `
-      <header class="reader-header">
-        <button class="icon-btn" id="btn-reader-back" aria-label="Regresar">←</button>
-        <div class="reader-title-wrap">
-          <h1 class="reader-title">${esc(book.name)} ${chapter}</h1>
-          <p class="reader-sub">${esc(guide.title)}</p>
-        </div>
-        <div class="icon-row">
-          <button class="icon-btn ${au.isPlaying ? 'active' : ''}" id="btn-reader-music" aria-label="Música">🎵</button>
-          <button class="icon-btn ${au.ttsPlaying ? 'active' : ''}" id="btn-reader-tts" aria-label="Escuchar capítulo">🔊</button>
-          <button class="icon-btn ${state.prefs.darkBatteryMode ? 'active' : ''}" id="btn-reader-amoled" aria-label="Modo Libro AMOLED">🌑</button>
-          <button class="icon-btn" id="btn-reader-tt" aria-label="Apariencia"><strong>TT</strong></button>
-        </div>
-      </header>
-
-      ${au.activeTrack ? `
-        <div class="reader-music-strip">
-          <span>🎵 ${esc(au.activeTrack.title)}</span>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-outline btn-sm" id="btn-strip-toggle">${au.isPlaying ? '⏸' : '▶'}</button>
-            <button class="btn btn-outline btn-sm" id="btn-strip-stop">✕</button>
+      <div class="reader-top-sticky">
+        <header class="reader-header">
+          <button class="icon-btn" id="btn-reader-back" aria-label="Regresar">←</button>
+          <div class="reader-title-wrap">
+            <h1 class="reader-title">${esc(book.name)} ${chapter}</h1>
+            <p class="reader-sub">${esc(guide.title)}</p>
           </div>
+          <div class="icon-row">
+            <button class="icon-btn ${au.isPlaying ? 'active' : ''}" id="btn-reader-music" aria-label="Música">🎵</button>
+            <button class="icon-btn ${au.ttsPlaying ? 'active' : ''}" id="btn-reader-tts" aria-label="Escuchar capítulo">🔊</button>
+            <button class="icon-btn ${state.prefs.darkBatteryMode ? 'active' : ''}" id="btn-reader-amoled" aria-label="Modo Libro AMOLED">🌑</button>
+            <button class="icon-btn" id="btn-reader-tt" aria-label="Apariencia"><strong>TT</strong></button>
+          </div>
+        </header>
+        <div class="reader-chapter-nav">
+          <button class="reader-nav-btn" id="btn-top-prev-ch">← Anterior</button>
+          <span class="reader-nav-mid ${done ? 'done' : ''}">${done ? `✓ Cap. ${chapter}/${book.chapters}` : `Cap. ${chapter} / ${book.chapters}`}</span>
+          <button class="reader-nav-btn next" id="btn-top-next-ch">Siguiente →</button>
         </div>
-      ` : ''}
+        ${au.activeTrack ? `
+          <div class="reader-music-strip">
+            <span>🎵 ${esc(au.activeTrack.title)}</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-outline btn-sm" id="btn-strip-toggle">${au.isPlaying ? '⏸' : '▶'}</button>
+              <button class="btn btn-outline btn-sm" id="btn-strip-stop">✕</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
 
       <article class="reader-body">
         ${verses === null
@@ -2080,6 +2086,8 @@
     document.getElementById('btn-strip-stop')?.addEventListener('click', () => { AUDIO.stopMusic(); render(); });
     document.getElementById('btn-quick-fab')?.addEventListener('click', () => openSheet('QUICK_THOUGHT'));
     document.getElementById('btn-mark-complete')?.addEventListener('click', toggleChapterComplete);
+    document.getElementById('btn-top-prev-ch')?.addEventListener('click', () => goToAdjacentChapter(-1));
+    document.getElementById('btn-top-next-ch')?.addEventListener('click', () => goToAdjacentChapter(1));
     document.getElementById('btn-prev-ch')?.addEventListener('click', () => goToAdjacentChapter(-1));
     document.getElementById('btn-next-ch')?.addEventListener('click', () => goToAdjacentChapter(1));
     document.getElementById('btn-save-refl')?.addEventListener('click', () => {

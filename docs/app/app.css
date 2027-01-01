@@ -535,10 +535,14 @@ body[data-theme="AMOLED"] .progress-fill {
 }
 
 /* Reader View */
-.reader-header {
+.reader-top-sticky {
   position: sticky;
   top: 0;
   z-index: 20;
+  background: var(--bg);
+}
+
+.reader-header {
   background: var(--bg);
   border-bottom: 1px solid var(--border);
   padding: calc(env(safe-area-inset-top) + 8px) 12px 10px;
@@ -546,6 +550,50 @@ body[data-theme="AMOLED"] .progress-fill {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.reader-chapter-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.reader-nav-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.reader-nav-btn.next {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+body[data-theme="AMOLED"] .reader-nav-btn.next {
+  color: var(--gold);
+}
+
+.reader-nav-mid {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.reader-nav-mid.done {
+  color: var(--primary);
+}
+
+body[data-theme="AMOLED"] .reader-nav-mid.done {
+  color: var(--gold);
 }
 
 .reader-title-wrap {
